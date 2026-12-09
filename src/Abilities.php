@@ -46,7 +46,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the category.
+	 * Registers the axle-trash ability category, when the Abilities API is loaded.
 	 */
 	public function register_category(): void {
 		if ( ! function_exists( 'wp_register_ability_category' ) ) {
@@ -63,7 +63,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the abilities.
+	 * Registers the list, restore and delete abilities.
 	 */
 	public function register_abilities(): void {
 		$meta = static function ( array $annotations ): array {
@@ -209,7 +209,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Lists the items.
+	 * Lists the parked items the person may see, of one kind or all of them.
 	 *
 	 * @param mixed $input The input.
 	 * @return array<string, mixed>

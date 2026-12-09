@@ -33,14 +33,14 @@ WordPress has no trash for most of what the Site Editor deletes. Delete a templa
 
 ## Features
 
-- **Site Editor items are parked, not deleted.** Templates, template parts, patterns (synced or not), navigation menus and font families with their faces. The editor shows "Moved to the Axle trash" with Undo
-- **The original ID comes back.** Every `ref` in your posts and templates works again after a restore, because the row never went away. A parked item is gone from the front end and from every query
-- **Users deleted with their content.** The account and everything core would have deleted for good (custom posts, attachments with their files) wait together. Restore brings the user back with the same ID, login, email and meta, and their content with them
+- Templates, template parts, patterns (synced or not), navigation menus and font families with their faces are parked when the Site Editor deletes them. The editor shows "Moved to the Axle trash" with Undo
+- The original ID comes back. Every `ref` in your posts and templates works again after a restore, because the row never went away. A parked item is gone from the front end and from every query
+- Users deleted with their content: the account and everything core would have deleted for good (custom posts, attachments with their files) wait together. Restore brings the user back with the same ID, login, email and meta, and their content with them
 - **Tools > Trash** with views for Site Editor, Fonts and Users, who deleted what and when, and what still uses it ("Used in 34 posts"). Restore, Delete permanently with a confirm step, bulk actions, Empty the trash
-- **Name clashes are handled.** If a newer template took the same name, Restore offers to move the newer one to the trash
-- **Only what you could have deleted.** Each kind checks its own capability, per item. Nobody sees, counts or restores an item they could not have deleted
-- **30 days by default**, then a daily job deletes for good, font files included. Retention and kinds are settings
-- **WP-CLI, REST, abilities, Site Health, privacy tools and hooks** for every part. Deleting the plugin finishes the parked deletes, so nothing stays hidden
+- If a newer template took the same name, Restore offers to move the newer one to the trash
+- Each kind checks its own capability, per item. Nobody sees, counts or restores an item they could not have deleted
+- Items stay 30 days by default, then a daily job deletes them for good, font files included. Retention and kinds are settings
+- WP-CLI, REST, abilities, Site Health, privacy tools and hooks for every part. Deleting the plugin finishes the parked deletes, so nothing stays hidden
 
 ## Install
 

@@ -28,7 +28,7 @@ final class SiteHealth implements Service {
 	}
 
 	/**
-	 * Adds the test.
+	 * Adds the test that checks the Axle trash is emptied on time.
 	 *
 	 * @param mixed $tests Tests.
 	 * @return array<string, mixed>
