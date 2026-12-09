@@ -263,7 +263,7 @@ final class Trash {
 				array(
 					'post_type'              => array_values( get_post_types() ),
 					'post_status'            => array( Status::STATUS, 'trash' ),
-					'posts_per_page'         => $limit > 0 ? min( $limit, 100 ) : 100, // phpcs:ignore
+					'posts_per_page'         => $limit > 0 ? min( $limit, 100 ) : 100,
 					'paged'                  => $paged,
 					'orderby'                => 'ID',
 					'order'                  => 'ASC',

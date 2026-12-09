@@ -125,7 +125,7 @@ final class ItemsTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Columns.
+	 * The item, its type, when it was deleted and whether it is still in use.
 	 *
 	 * @return array<string, string>
 	 */
@@ -140,7 +140,7 @@ final class ItemsTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Bulk actions.
+	 * Restore and Delete permanently.
 	 *
 	 * @return array<string, string>
 	 */

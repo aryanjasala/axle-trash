@@ -44,7 +44,7 @@ final class Privacy implements Service {
 	}
 
 	/**
-	 * Adds the exporter.
+	 * Adds the exporter for the snapshot kept for an email address.
 	 *
 	 * @param mixed $exporters Exporters.
 	 * @return array<string, mixed>
@@ -60,7 +60,7 @@ final class Privacy implements Service {
 	}
 
 	/**
-	 * Adds the eraser.
+	 * Adds the eraser for the snapshot kept for an email address.
 	 *
 	 * @param mixed $erasers Erasers.
 	 * @return array<string, mixed>

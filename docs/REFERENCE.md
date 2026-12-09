@@ -1,6 +1,6 @@
 # Reference
 
-## What gets parked
+## Parked items
 
 WordPress deletes these for good, with no trash. Axle Trash catches the delete (`pre_delete_post`, and `pre_delete_attachment` for a deleted user's uploads), moves the post to the internal status `axle_trash` and tells core it worked. The row stays, so its ID, terms, meta, comments and children stay too, and every `ref` that points at it works again after a restore.
 
