@@ -4,7 +4,7 @@ Tags: trash, undo, restore, site editor, templates
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -125,6 +125,9 @@ If the username or email now belongs to someone else, or someone took the user I
 5. The settings card: which kinds are kept and for how many days.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: wrap long code values on small screens
 
 = 1.0.0 =
 * First version.
