@@ -2,6 +2,8 @@
  * Axle Trash: a snackbar with Undo after the editor deletes a template, template part,
  * pattern, navigation menu or font for good. The server parks the item and adds
  * `axle_trash: { id, restore }` to the REST response.
+ *
+ * @param {Object} wp The WordPress script globals.
  */
 ( function ( wp ) {
 	'use strict';
@@ -10,19 +12,19 @@
 		return;
 	}
 
-	var strings = window.axleTrashL10n || {};
-	var ROUTE = /^\/wp\/v2\/(templates|template-parts|blocks|navigation|font-families)(\/|\?|$)|^\/wp\/v2\/font-families\/\d+\/font-faces\//;
+	const strings = window.axleTrashL10n || {};
+	const ROUTE = /^\/wp\/v2\/(templates|template-parts|blocks|navigation|font-families)(\/|\?|$)|^\/wp\/v2\/font-families\/\d+\/font-faces\//;
 
 	function routeOf( options ) {
 		if ( options.path ) {
 			return options.path;
 		}
 		if ( options.url ) {
-			var match = String( options.url ).match( /rest_route=([^&]+)/ );
+			const match = String( options.url ).match( /rest_route=([^&]+)/ );
 			if ( match ) {
 				return decodeURIComponent( match[ 1 ] );
 			}
-			var found = String( options.url ).match( /\/wp-json(\/wp\/v2\/[^?]*)/ );
+			const found = String( options.url ).match( /\/wp-json(\/wp\/v2\/[^?]*)/ );
 			return found ? found[ 1 ] : '';
 		}
 		return '';
@@ -33,7 +35,7 @@
 	}
 
 	function undo( info ) {
-		var id = parseInt( info.id, 10 );
+		const id = parseInt( info.id, 10 );
 		if ( ! id || id < 1 ) {
 			return;
 		}
@@ -42,11 +44,13 @@
 			function () {
 				try {
 					wp.data.dispatch( 'core' ).invalidateResolutionForStore();
-				} catch ( e ) {
+				} catch {
 					// The store cache is refreshed on the next load.
 				}
 				notices().createSuccessNotice( strings.restored || 'Restored.', { type: 'snackbar', id: 'axle-trash-' + info.id } );
-				wp.a11y && wp.a11y.speak( strings.restored || 'Restored.' );
+				if ( wp.a11y ) {
+					wp.a11y.speak( strings.restored || 'Restored.' );
+				}
 				wp.hooks.doAction( 'axleTrash.restored', info );
 			},
 			function ( error ) {
@@ -56,21 +60,21 @@
 	}
 
 	wp.apiFetch.use( function ( options, next ) {
-		var path = routeOf( options );
+		const path = routeOf( options );
 
 		if ( 'DELETE' !== String( options.method || '' ).toUpperCase() || ! ROUTE.test( path ) ) {
 			return next( options );
 		}
 
 		return next( options ).then( function ( result ) {
-			var read = result && 'function' === typeof result.clone ? result.clone().json() : Promise.resolve( result );
+			const read = result && 'function' === typeof result.clone ? result.clone().json() : Promise.resolve( result );
 
 			read.then( function ( data ) {
-				var info = data && data.axle_trash;
+				const info = data && data.axle_trash;
 				if ( ! info || ! info.id ) {
 					return;
 				}
-				var notice = wp.hooks.applyFilters(
+				const notice = wp.hooks.applyFilters(
 					'axleTrash.undoNotice',
 					{
 						message: strings.moved || 'Moved to the Axle trash.',
@@ -88,13 +92,15 @@
 					actions: [
 						{
 							label: notice.label,
-							onClick: function () {
+							onClick() {
 								undo( info );
 							},
 						},
 					],
 				} );
-				wp.a11y && wp.a11y.speak( notice.message );
+				if ( wp.a11y ) {
+					wp.a11y.speak( notice.message );
+				}
 				wp.hooks.doAction( 'axleTrash.parked', info );
 			} ).catch( function () {} );
 
