@@ -69,30 +69,32 @@ final class EntryPointsTest extends TestCase {
 	}
 
 	/**
-	 * Requests that change something, with the nonce action each must check.
+	 * Requests that change something: the handler, the request, and the nonce action it must check.
 	 *
-	 * @return array<string, array{0: array<string, mixed>, 1: array<string, mixed>, 2: string}>
+	 * @return array<string, array{0: string, 1: array<string, mixed>, 2: array<string, mixed>, 3: string}>
 	 */
 	public static function changing_requests(): array {
 		return array(
-			'restore one'    => array( array(), array( 'axle_action' => 'restore', 'item' => '5' ), 'axle_trash_restore_5' ),
-			'delete'         => array( array( 'axle_action' => 'delete', 'item' => array( '5' ) ), array(), 'axle_trash_delete' ),
-			'empty'          => array( array( 'axle_action' => 'empty' ), array(), 'axle_trash_empty' ),
-			'send reset'     => array( array( 'axle_action' => 'send_reset', 'item' => '7' ), array(), 'axle_trash_reset_7' ),
-			'bulk restore'   => array( array( 'action' => 'restore', 'item' => array( '5' ) ), array(), 'bulk-items' ),
-			'bulk delete'    => array( array( 'action' => 'delete', 'item' => array( '5' ) ), array(), 'bulk-items' ),
-			'empty the trash button' => array( array( 'axle_trash_empty' => 'Empty the trash' ), array(), 'bulk-items' ),
+			'restore link'           => array( 'handle_restore', array(), array( 'axle_trash_item' => '5' ), 'axle_trash_restore_5' ),
+			'restore and replace'    => array( 'handle_restore', array( 'axle_trash_item' => '5', 'axle_trash_replace' => '1' ), array(), 'axle_trash_restore_5' ),
+			'delete'                 => array( 'handle_delete', array( 'axle_trash_item' => array( '5' ) ), array(), 'axle_trash_delete' ),
+			'empty'                  => array( 'handle_empty', array(), array(), 'axle_trash_empty' ),
+			'send reset'             => array( 'handle_send_reset', array( 'axle_trash_user' => '7' ), array(), 'axle_trash_reset_7' ),
+			'bulk restore'           => array( 'load', array( 'action' => 'restore', 'axle_trash_item' => array( '5' ) ), array(), 'bulk-items' ),
+			'bulk delete'            => array( 'load', array( 'action2' => 'delete', 'axle_trash_item' => array( '5' ) ), array(), 'bulk-items' ),
+			'empty the trash button' => array( 'load', array( 'axle_trash_empty' => 'Empty the trash' ), array(), 'bulk-items' ),
 		);
 	}
 
 	/**
 	 * @dataProvider changing_requests
 	 *
-	 * @param array<string, mixed> $post  POST fields.
-	 * @param array<string, mixed> $get   GET fields.
-	 * @param string               $nonce The nonce action that must be checked.
+	 * @param string               $handler The Page method WordPress calls.
+	 * @param array<string, mixed> $post    POST fields.
+	 * @param array<string, mixed> $get     GET fields.
+	 * @param string               $nonce   The nonce action that must be checked.
 	 */
-	public function test_every_changing_request_checks_its_nonce_before_anything_else( array $post, array $get, string $nonce ): void {
+	public function test_every_changing_request_checks_its_nonce_before_anything_else( string $handler, array $post, array $get, string $nonce ): void {
 		$_POST    = $post;
 		$_GET     = $get;
 		$_REQUEST = array_merge( $get, $post );
@@ -100,9 +102,10 @@ final class EntryPointsTest extends TestCase {
 		// If the code got past the nonce, it would read a post. That must not happen.
 		Functions\expect( 'get_post' )->never();
 		Functions\expect( 'wp_delete_post' )->never();
+		Functions\expect( 'retrieve_password' )->never();
 
 		try {
-			( new Page( new Trash() ) )->load();
+			( new Page( new Trash() ) )->{$handler}();
 			$this->fail( 'The request was not stopped.' );
 		} catch ( Refused $e ) {
 			$this->assertSame( 'nonce:' . $nonce, $e->getMessage() );
@@ -111,9 +114,54 @@ final class EntryPointsTest extends TestCase {
 		$this->assertSame( array( $nonce ), $this->nonces );
 	}
 
+	/**
+	 * The admin-post handlers, with a request that would pass the nonce.
+	 *
+	 * @return array<string, array{0: string, 1: array<string, mixed>}>
+	 */
+	public static function admin_post_handlers(): array {
+		return array(
+			'restore'    => array( 'handle_restore', array( 'axle_trash_item' => '5' ) ),
+			'delete'     => array( 'handle_delete', array( 'axle_trash_item' => array( '5' ) ) ),
+			'empty'      => array( 'handle_empty', array() ),
+			'send reset' => array( 'handle_send_reset', array( 'axle_trash_user' => '7' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider admin_post_handlers
+	 *
+	 * @param string               $handler The Page method WordPress calls.
+	 * @param array<string, mixed> $post    POST fields.
+	 */
+	public function test_after_the_nonce_a_person_with_nothing_to_do_here_is_stopped( string $handler, array $post ): void {
+		Functions\when( 'check_admin_referer' )->alias(
+			function ( $action ) {
+				$this->nonces[] = $action;
+				return 1;
+			}
+		);
+		Functions\when( 'current_user_can' )->justReturn( false );
+		Functions\expect( 'get_post' )->never();
+		Functions\expect( 'get_posts' )->never();
+		Functions\expect( 'retrieve_password' )->never();
+
+		$_POST    = $post;
+		$_REQUEST = $post;
+
+		try {
+			( new Page( new Trash() ) )->{$handler}();
+			$this->fail( 'The request was not stopped.' );
+		} catch ( Refused $e ) {
+			$this->assertSame( 'die', $e->getMessage() );
+		}
+
+		$this->assertCount( 1, $this->nonces );
+	}
+
 	public function test_a_person_with_nothing_to_do_here_is_stopped_before_any_handler(): void {
 		Functions\when( 'current_user_can' )->justReturn( false );
-		$_POST    = array( 'axle_action' => 'delete', 'item' => array( '5' ) );
+		$_POST    = array( 'action' => 'delete', 'axle_trash_item' => array( '5' ) );
 		$_REQUEST = $_POST;
 
 		$this->expectException( Refused::class );
@@ -132,7 +180,7 @@ final class EntryPointsTest extends TestCase {
 		Functions\when( 'current_user_can' )->justReturn( false );
 		Functions\expect( 'update_option' )->never();
 
-		$_POST = array( 'kinds' => array( 'template' ), 'retention' => '5' );
+		$_POST = array( 'axle_trash_kinds' => array( 'template' ), 'axle_trash_retention' => '5' );
 
 		try {
 			( new Page( new Trash() ) )->save_settings();
@@ -146,12 +194,12 @@ final class EntryPointsTest extends TestCase {
 
 	public function test_the_settings_form_saves_for_a_person_who_may(): void {
 		Functions\when( 'check_admin_referer' )->justReturn( 1 );
-		$_POST = array( 'kinds' => array( 'template', '<b>x</b>' ), 'retention' => '5000' );
+		$_POST = array( 'axle_trash_kinds' => array( 'template', '<b>x</b>' ), 'axle_trash_retention' => '5000' );
 
 		try {
 			( new Page( new Trash() ) )->save_settings();
 		} catch ( Refused $e ) {
-			$this->assertStringContainsString( 'axle_done=saved', $e->getMessage() );
+			$this->assertStringContainsString( 'axle_trash_done=saved', $e->getMessage() );
 		}
 
 		$this->assertSame(

@@ -145,6 +145,7 @@ final class UsersTest extends TestCase {
 		Functions\when( 'get_post_types' )->justReturn( array( 'post' => 'post' ) );
 		Functions\when( 'wp_delete_post' )->justReturn( true );
 		Functions\when( 'wp_roles' )->justReturn( (object) array( 'roles' => array( 'editor' => array(), 'subscriber' => array() ) ) );
+		Functions\when( 'current_user_can' )->alias( static fn ( $cap ) => 'create_users' === $cap );
 	}
 
 	public function test_a_restored_account_gets_a_new_random_password_even_from_an_old_snapshot(): void {
@@ -186,6 +187,18 @@ final class UsersTest extends TestCase {
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( 'axle_trash_role_not_allowed', $result->get_error_code() );
+		$this->assertSame( array(), $this->db->inserted );
+	}
+
+	public function test_a_person_who_may_not_add_users_cannot_bring_one_back(): void {
+		$this->allow_restore();
+		Functions\when( 'current_user_can' )->justReturn( false );
+		$this->keep( $this->db->row );
+
+		$result = ( new Users() )->restore( 55 );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'axle_trash_cannot_add_user', $result->get_error_code() );
 		$this->assertSame( array(), $this->db->inserted );
 	}
 

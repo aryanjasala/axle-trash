@@ -11,11 +11,11 @@ WordPress deletes these for good, with no trash. Axle Trash catches the delete (
 | Pattern | `wp_block` | `delete_post` on that pattern |
 | Navigation menu | `wp_navigation` | `edit_theme_options` |
 | Font | `wp_font_family`, `wp_font_face` (a family's faces travel with it) | `edit_theme_options` |
-| User | an account snapshot, plus everything deleted with it | `delete_users` |
+| User | an account snapshot, plus everything deleted with it | `delete_users`, and `create_users` to restore |
 
 A person only ever sees, counts, restores or deletes items they could have deleted. Everything else looks as if it does not exist.
 
-Deleting a user with "Delete all content" parks the account (the `wp_users` row without its password hash and activation key, and all user meta except `session_tokens` and `_application_passwords`) and every post, page, custom post and attachment that core would have deleted for good. Attachment files stay on disk. Posts and pages that core sends to its own trash stay there, linked to the snapshot. Restore puts the user back with the same ID, login and email (refused with the reason if either now belongs to someone else), their meta, and the content. The old password was never kept, so the account comes back with a new random password and the person who restored it sees a notice with a "Send a password reset link" button. Nothing is emailed until they press it. Restoring a user whose role you could not give to someone is refused. "Attribute all content to" is not touched: the account is kept, the content stays where it went.
+Deleting a user with "Delete all content" parks the account (the `wp_users` row without its password hash and activation key, and all user meta except `session_tokens` and `_application_passwords`) and every post, page, custom post and attachment that core would have deleted for good. Attachment files stay on disk. Posts and pages that core sends to its own trash stay there, linked to the snapshot. Restore puts the user back with the same ID, login and email (refused with the reason if either now belongs to someone else), their meta, and the content. The old password was never kept, so the account comes back with a new random password and the person who restored it sees a notice with a "Send a password reset link" button. Nothing is emailed until they press it. Restoring a user needs the right to add users (`create_users`, or `promote_users` when a multisite account only comes back to one site), and is refused when the account had a role you could not give to someone. "Attribute all content to" is not touched: the account is kept, the content stays where it went.
 
 Not handled: network-level user deletion and site deletion on multisite. On multisite the trash works per site.
 
@@ -72,14 +72,6 @@ WP-CLI runs with full rights, so it lists every item.
 ## REST API
 
 `POST /wp-json/axle-trash/v1/items/{id}/restore` with optional `replace` (boolean). The permission is the item's own capability, and the request needs a valid REST nonce or an application password. Restoring a deleted user adds `user_id` and `password_reset_required: true` to the response, and sends nothing. A successful `DELETE` on `/wp/v2/blocks`, `/templates`, `/template-parts`, `/navigation` and `/font-families` carries `axle_trash: { id, kind, restore }` in its response when the item was parked.
-
-## Abilities (WordPress 6.9+)
-
-| Ability | Annotations | Does |
-| --- | --- | --- |
-| `axle-trash/list-items` | readonly | Lists items you could have deleted, optionally by kind |
-| `axle-trash/restore-item` | not destructive | Restores one item by ID |
-| `axle-trash/delete-item` | destructive, idempotent | Deletes one item for good |
 
 ## Privacy
 

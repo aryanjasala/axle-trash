@@ -65,6 +65,10 @@ final class Page implements Service {
 		add_action( 'admin_menu', array( $this, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
 		add_action( 'admin_post_axle_trash_save_settings', array( $this, 'save_settings' ) );
+		add_action( 'admin_post_axle_trash_restore', array( $this, 'handle_restore' ) );
+		add_action( 'admin_post_axle_trash_delete', array( $this, 'handle_delete' ) );
+		add_action( 'admin_post_axle_trash_empty', array( $this, 'handle_empty' ) );
+		add_action( 'admin_post_axle_trash_send_reset', array( $this, 'handle_send_reset' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( $this, 'action_links' ) );
 	}
 
@@ -76,6 +80,25 @@ final class Page implements Service {
 	 */
 	public static function url( array $args = array() ): string {
 		return add_query_arg( $args, admin_url( 'tools.php?page=' . self::SLUG ) );
+	}
+
+	/**
+	 * The Restore link for one item: admin-post.php with a nonce for that item.
+	 *
+	 * @param int $id The parked post ID.
+	 * @return string The raw URL. Escape it where it is printed.
+	 */
+	public static function restore_url( int $id ): string {
+		return wp_nonce_url(
+			add_query_arg(
+				array(
+					'action'          => 'axle_trash_restore',
+					'axle_trash_item' => $id,
+				),
+				admin_url( 'admin-post.php' )
+			),
+			'axle_trash_restore_' . $id
+		);
 	}
 
 	/**
@@ -122,10 +145,12 @@ final class Page implements Service {
 	}
 
 	/**
-	 * Runs before the page prints: handles actions, then adds the Help tab.
+	 * Runs before the page prints: handles the list's bulk actions, then adds the Help tab.
 	 */
 	public function load(): void {
-		$this->handle();
+		// Whatever the request, only a person who could have deleted something gets any further.
+		$this->gate();
+		$this->handle_bulk();
 
 		AxleUi::help_tabs(
 			array(
@@ -142,111 +167,137 @@ final class Page implements Service {
 				array(
 					'id'      => 'permissions',
 					'title'   => __( 'Who sees what', 'axle-trash' ),
-					'content' => '<p>' . esc_html__( 'You only see items you could have deleted yourself. Templates, parts, menus and fonts need the right to edit the theme. Patterns follow the usual delete rule for patterns. Users need the right to delete users.', 'axle-trash' ) . '</p>',
+					'content' => '<p>' . esc_html__( 'You only see items you could have deleted yourself. Templates, parts, menus and fonts need the right to edit the theme. Patterns follow the usual delete rule for patterns. Users need the right to delete users, and restoring one also needs the right to create users.', 'axle-trash' ) . '</p>',
 				),
 			)
 		);
 	}
 
 	/**
-	 * Handles the screen's requests, then redirects. Prints a confirm step by returning to render().
+	 * Stops anyone who could not have deleted anything that ends up in the trash.
 	 */
-	private function handle(): void {
-		// phpcs:disable WordPress.Security.NonceVerification -- Each branch below verifies its own nonce before it changes anything.
-		$action = isset( $_REQUEST['axle_action'] ) ? sanitize_key( wp_unslash( $_REQUEST['axle_action'] ) ) : '';
-		$bulk   = isset( $_REQUEST['action'] ) && '-1' !== $_REQUEST['action'] ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
-		$bulk   = '' === $bulk && isset( $_REQUEST['action2'] ) && '-1' !== $_REQUEST['action2'] ? sanitize_key( wp_unslash( $_REQUEST['action2'] ) ) : $bulk;
-		// phpcs:enable
-
-		// Whatever the request, only a person who could have deleted something gets any further.
+	private function gate(): void {
 		if ( ! Items::can_use() ) {
 			wp_die( esc_html__( 'You are not allowed to see the trash.', 'axle-trash' ), '', array( 'response' => 403 ) );
-		}
-
-		if ( isset( $_POST['axle_trash_empty'] ) ) {
-			// Only a redirect to the confirm step, which changes nothing, but the form's own nonce is still checked.
-			check_admin_referer( 'bulk-items' );
-			wp_safe_redirect( self::url( array( 'axle_action' => 'confirm_empty' ) ) );
-			exit;
-		}
-
-		if ( in_array( $bulk, array( 'restore', 'delete' ), true ) && isset( $_POST['item'] ) ) {
-			check_admin_referer( 'bulk-items' );
-			$ids = $this->posted_ids();
-			if ( 'delete' === $bulk ) {
-				// A step before anything is deleted: the confirm card, carrying the ids.
-				$this->confirm_ids = $ids;
-				$this->confirming  = 'delete';
-				return;
-			}
-			$this->finish( 'restored', $this->restore_many( $ids ) );
-		}
-
-		if ( 'restore' === $action ) {
-			$id = isset( $_REQUEST['item'] ) ? absint( wp_unslash( $_REQUEST['item'] ) ) : 0;
-			check_admin_referer( 'axle_trash_restore_' . $id );
-			$replace = isset( $_REQUEST['replace'] ) && '1' === $_REQUEST['replace']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified above.
-			$post    = $this->item( $id );
-
-			if ( null === $post ) {
-				$this->finish( 'missing', array() );
-			}
-
-			$reset  = ( new Users() )->needs_reset( Status::SNAPSHOT === $post->post_type ? $id : 0 );
-			$result = $this->trash->restore( $id, $replace );
-
-			if ( is_wp_error( $result ) && 'axle_trash_conflict' === $result->get_error_code() ) {
-				$this->confirm_ids = array( $id );
-				$this->confirming  = 'conflict';
-				return;
-			}
-
-			if ( ! is_wp_error( $result ) ) {
-				$this->remember_reset( $reset );
-			}
-
-			$this->finish( is_wp_error( $result ) ? 'failed' : 'restored', array( 1 ), is_wp_error( $result ) ? $result : null );
-		}
-
-		if ( 'send_reset' === $action && isset( $_POST['item'] ) ) {
-			$user_id = absint( wp_unslash( $_POST['item'] ) );
-			check_admin_referer( 'axle_trash_reset_' . $user_id );
-			$sent = ( new Users() )->send_reset_link( $user_id );
-			$this->finish( is_wp_error( $sent ) ? 'reset_failed' : 'reset_sent', array() );
-		}
-
-		if ( 'confirm_delete' === $action ) {
-			$this->confirm_ids = array( isset( $_GET['item'] ) ? absint( wp_unslash( $_GET['item'] ) ) : 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Shows a step; changes nothing.
-			$this->confirming  = 'delete';
-			return;
-		}
-
-		if ( 'confirm_empty' === $action ) {
-			$this->confirming = 'empty';
-			return;
-		}
-
-		if ( 'delete' === $action ) {
-			check_admin_referer( 'axle_trash_delete' );
-			$this->finish( 'deleted', $this->delete_many( $this->posted_ids() ) );
-		}
-
-		if ( 'empty' === $action ) {
-			check_admin_referer( 'axle_trash_empty' );
-			$ids = array_map( static fn ( \WP_Post $post ) => $post->ID, Items::visible() );
-			$this->finish( 'deleted', $this->delete_many( $ids ) );
 		}
 	}
 
 	/**
-	 * Ids the request carries, from `item[]`.
-	 *
-	 * @return int[]
+	 * The list's own form: bulk Restore, bulk Delete permanently (which shows the confirm step
+	 * first) and the Empty the trash button (which opens its confirm step). The list's own nonce
+	 * is checked before any value is used.
 	 */
-	private function posted_ids(): array {
-		$raw = isset( $_POST['item'] ) ? (array) wp_unslash( $_POST['item'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Verified by the caller, and cast to integers next.
+	private function handle_bulk(): void {
+		$empty = isset( $_POST['axle_trash_empty'] );
 
-		return array_values( array_filter( array_map( 'absint', $raw ) ) );
+		if ( ! $empty && ! isset( $_POST['axle_trash_item'] ) ) {
+			return;
+		}
+
+		check_admin_referer( 'bulk-items' );
+
+		if ( $empty ) {
+			// Only a redirect to the confirm step, which changes nothing.
+			wp_safe_redirect( self::url( array( 'axle_trash_confirm' => 'empty' ) ) );
+			exit;
+		}
+
+		$action = isset( $_POST['action'] ) ? sanitize_key( wp_unslash( $_POST['action'] ) ) : '';
+
+		if ( ! in_array( $action, array( 'restore', 'delete' ), true ) && isset( $_POST['action2'] ) ) {
+			$action = sanitize_key( wp_unslash( $_POST['action2'] ) );
+		}
+
+		$ids = isset( $_POST['axle_trash_item'] ) ? array_values( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['axle_trash_item'] ) ) ) ) : array();
+
+		if ( 'delete' === $action ) {
+			// A step before anything is deleted: the confirm card, carrying the IDs.
+			$this->confirm_ids = $ids;
+			$this->confirming  = 'delete';
+			return;
+		}
+
+		if ( 'restore' === $action ) {
+			$this->finish( 'restored', $this->restore_many( $ids ) );
+		}
+	}
+
+	/**
+	 * Restores one item: the Restore link in the list, the Undo link after Users > Delete,
+	 * and the "Restore and move the current one to the trash" button. The nonce is per item.
+	 */
+	public function handle_restore(): void {
+		$id = isset( $_REQUEST['axle_trash_item'] ) ? absint( wp_unslash( $_REQUEST['axle_trash_item'] ) ) : 0;
+		check_admin_referer( 'axle_trash_restore_' . $id );
+		$this->gate();
+
+		$replace = isset( $_POST['axle_trash_replace'] ) && '1' === sanitize_key( wp_unslash( $_POST['axle_trash_replace'] ) );
+		$post    = $this->item( $id );
+
+		if ( null === $post ) {
+			$this->finish( 'missing', array() );
+			return;
+		}
+
+		$reset  = ( new Users() )->needs_reset( Status::SNAPSHOT === $post->post_type ? $id : 0 );
+		$result = $this->trash->restore( $id, $replace );
+
+		if ( is_wp_error( $result ) && 'axle_trash_conflict' === $result->get_error_code() ) {
+			// The confirm step: restore and move the newer one to the trash, or cancel.
+			wp_safe_redirect(
+				self::url(
+					array(
+						'axle_trash_confirm' => 'conflict',
+						'axle_trash_item'    => $id,
+					)
+				)
+			);
+			exit;
+		}
+
+		if ( ! is_wp_error( $result ) ) {
+			$this->remember_reset( $reset );
+		}
+
+		$this->finish( is_wp_error( $result ) ? 'failed' : 'restored', array( 1 ), is_wp_error( $result ) ? $result : null );
+	}
+
+	/**
+	 * Deletes the items of the "Delete for good?" step for good.
+	 */
+	public function handle_delete(): void {
+		check_admin_referer( 'axle_trash_delete' );
+		$this->gate();
+
+		$ids = isset( $_POST['axle_trash_item'] ) ? array_values( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['axle_trash_item'] ) ) ) ) : array();
+
+		$this->finish( 'deleted', $this->delete_many( $ids ) );
+	}
+
+	/**
+	 * Empties the trash: deletes for good every item the person may delete.
+	 */
+	public function handle_empty(): void {
+		check_admin_referer( 'axle_trash_empty' );
+		$this->gate();
+
+		$ids = array_map( static fn ( \WP_Post $post ) => $post->ID, Items::visible() );
+
+		$this->finish( 'deleted', $this->delete_many( $ids ) );
+	}
+
+	/**
+	 * Sends the password reset link to a restored account, when the person presses the button.
+	 * Users::send_reset_link() checks `edit_user` for that account.
+	 */
+	public function handle_send_reset(): void {
+		$user_id = isset( $_POST['axle_trash_user'] ) ? absint( wp_unslash( $_POST['axle_trash_user'] ) ) : 0;
+		check_admin_referer( 'axle_trash_reset_' . $user_id );
+		$this->gate();
+
+		$sent = ( new Users() )->send_reset_link( $user_id );
+
+		$this->finish( is_wp_error( $sent ) ? 'reset_failed' : 'reset_sent', array() );
 	}
 
 	/**
@@ -336,13 +387,13 @@ final class Page implements Service {
 	 */
 	private function finish( string $result, array $numbers, ?\WP_Error $error = null ): void {
 		$args = array(
-			'axle_done' => $result,
-			'n'         => isset( $numbers[0] ) && is_int( $numbers[0] ) ? $numbers[0] : 0,
-			'm'         => isset( $numbers[1] ) && is_int( $numbers[1] ) ? $numbers[1] : 0,
+			'axle_trash_done'  => $result,
+			'axle_trash_count' => isset( $numbers[0] ) && is_int( $numbers[0] ) ? $numbers[0] : 0,
+			'axle_trash_left'  => isset( $numbers[1] ) && is_int( $numbers[1] ) ? $numbers[1] : 0,
 		);
 
 		if ( null !== $error ) {
-			$args['why'] = $error->get_error_code();
+			$args['axle_trash_why'] = $error->get_error_code();
 		}
 
 		wp_safe_redirect( self::url( $args ) );
@@ -361,12 +412,12 @@ final class Page implements Service {
 
 		Settings::save(
 			array(
-				'kinds'     => isset( $_POST['kinds'] ) ? (array) wp_unslash( $_POST['kinds'] ) : array(), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitised key by key in Settings::save().
-				'retention' => isset( $_POST['retention'] ) ? absint( wp_unslash( $_POST['retention'] ) ) : Settings::DEFAULT_DAYS,
+				'kinds'     => isset( $_POST['axle_trash_kinds'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['axle_trash_kinds'] ) ) : array(),
+				'retention' => isset( $_POST['axle_trash_retention'] ) ? absint( wp_unslash( $_POST['axle_trash_retention'] ) ) : Settings::DEFAULT_DAYS,
 			)
 		);
 
-		wp_safe_redirect( self::url( array( 'axle_done' => 'saved' ) ) );
+		wp_safe_redirect( self::url( array( 'axle_trash_done' => 'saved' ) ) );
 		exit;
 	}
 
@@ -438,12 +489,11 @@ final class Page implements Service {
 	 * The result notice after an action.
 	 */
 	private function notice(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- A message chosen from a fixed list; the numbers are cast to integers.
-		$done = isset( $_GET['axle_done'] ) ? sanitize_key( wp_unslash( $_GET['axle_done'] ) ) : '';
-		$n    = isset( $_GET['n'] ) ? absint( wp_unslash( $_GET['n'] ) ) : 0;
-		$m    = isset( $_GET['m'] ) ? absint( wp_unslash( $_GET['m'] ) ) : 0;
-		$why  = isset( $_GET['why'] ) ? sanitize_key( wp_unslash( $_GET['why'] ) ) : '';
-		// phpcs:enable
+		// A message chosen from a fixed list, with counts.
+		$done = Request::key( 'axle_trash_done' );
+		$n    = Request::int( 'axle_trash_count' );
+		$m    = Request::int( 'axle_trash_left' );
+		$why  = Request::key( 'axle_trash_why' );
 
 		$type = 'success';
 		$text = '';
@@ -524,9 +574,9 @@ final class Page implements Service {
 					(string) $login
 				)
 			);
-			echo '</p><form method="post" action="' . esc_url( self::url() ) . '">';
+			echo '</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			wp_nonce_field( 'axle_trash_reset_' . (int) $user_id );
-			echo '<input type="hidden" name="axle_action" value="send_reset"><input type="hidden" name="item" value="' . (int) $user_id . '">';
+			echo '<input type="hidden" name="action" value="axle_trash_send_reset"><input type="hidden" name="axle_trash_user" value="' . (int) $user_id . '">';
 			echo '<p><button type="submit" class="button">' . esc_html__( 'Send a password reset link', 'axle-trash' ) . '</button></p>';
 			echo '</form></div>';
 		}
@@ -546,6 +596,7 @@ final class Page implements Service {
 			'axle_trash_parent_parked'    => $this->trash->message( 'parent_parked' ),
 			'axle_trash_user_data'        => __( 'This snapshot has no saved account, so it cannot be restored.', 'axle-trash' ),
 			'axle_trash_role_not_allowed' => __( 'This account had a role you are not allowed to give, so you cannot restore it.', 'axle-trash' ),
+			'axle_trash_cannot_add_user'  => __( 'You are not allowed to add users, so you cannot restore this account.', 'axle-trash' ),
 		);
 
 		return $known[ $code ] ?? __( 'The item could not be restored.', 'axle-trash' );
@@ -555,7 +606,13 @@ final class Page implements Service {
 	 * The step before something is deleted for good or replaced.
 	 */
 	private function confirm(): void {
+		// The bulk Delete permanently sets the step itself. Links and redirects name it in the address.
 		if ( '' === $this->confirming ) {
+			$this->confirming  = Request::key( 'axle_trash_confirm' );
+			$this->confirm_ids = array( Request::int( 'axle_trash_item' ) );
+		}
+
+		if ( ! in_array( $this->confirming, array( 'delete', 'conflict', 'empty' ), true ) ) {
 			return;
 		}
 
@@ -570,6 +627,11 @@ final class Page implements Service {
 
 		if ( 'empty' === $this->confirming ) {
 			$posts = Items::visible();
+		}
+
+		if ( 'conflict' === $this->confirming && array() !== $posts && ! $this->trash->conflict( $posts[0] ) instanceof \WP_Post ) {
+			// No newer item holds the name (any more), so plain Restore works.
+			return;
 		}
 
 		if ( array() === $posts ) {
@@ -595,9 +657,9 @@ final class Page implements Service {
 		if ( 'conflict' === $this->confirming ) {
 			$post = $posts[0];
 			echo '<p>' . esc_html( $this->trash->message( 'conflict' ) ) . '</p>';
-			echo '<form method="post" action="' . esc_url( self::url() ) . '" class="axle-actions">';
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="axle-actions">';
 			wp_nonce_field( 'axle_trash_restore_' . $post->ID );
-			echo '<input type="hidden" name="axle_action" value="restore"><input type="hidden" name="item" value="' . (int) $post->ID . '"><input type="hidden" name="replace" value="1">';
+			echo '<input type="hidden" name="action" value="axle_trash_restore"><input type="hidden" name="axle_trash_item" value="' . (int) $post->ID . '"><input type="hidden" name="axle_trash_replace" value="1">';
 			echo '<button type="submit" class="button">' . esc_html__( 'Restore and move the current one to the trash', 'axle-trash' ) . '</button> ';
 			echo '<a class="button-link" href="' . esc_url( self::url() ) . '">' . esc_html__( 'Cancel', 'axle-trash' ) . '</a>';
 			echo '</form></div>';
@@ -619,16 +681,16 @@ final class Page implements Service {
 			}
 		}
 
-		echo '<form method="post" action="' . esc_url( self::url() ) . '" class="axle-actions">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="axle-actions">';
 
 		if ( 'empty' === $this->confirming ) {
 			wp_nonce_field( 'axle_trash_empty' );
-			echo '<input type="hidden" name="axle_action" value="empty">';
+			echo '<input type="hidden" name="action" value="axle_trash_empty">';
 		} else {
 			wp_nonce_field( 'axle_trash_delete' );
-			echo '<input type="hidden" name="axle_action" value="delete">';
+			echo '<input type="hidden" name="action" value="axle_trash_delete">';
 			foreach ( $posts as $post ) {
-				echo '<input type="hidden" name="item[]" value="' . (int) $post->ID . '">';
+				echo '<input type="hidden" name="axle_trash_item[]" value="' . (int) $post->ID . '">';
 			}
 		}
 
@@ -656,7 +718,7 @@ final class Page implements Service {
 
 		foreach ( Kinds::all() as $key => $kind ) {
 			printf(
-				'<label><input type="checkbox" name="kinds[]" value="%1$s"%2$s> %3$s</label><br>',
+				'<label><input type="checkbox" name="axle_trash_kinds[]" value="%1$s"%2$s> %3$s</label><br>',
 				esc_attr( (string) $key ),
 				checked( in_array( $key, $saved['kinds'], true ), true, false ),
 				esc_html( $kind['plural'] )
@@ -665,7 +727,7 @@ final class Page implements Service {
 
 		echo '</fieldset><p class="description">' . esc_html__( 'Anything you untick is deleted for good the way WordPress does it.', 'axle-trash' ) . '</p></td></tr>';
 		echo '<tr><th scope="row"><label for="axle-trash-retention">' . esc_html__( 'Keep for', 'axle-trash' ) . '</label></th><td>';
-		printf( '<input type="number" id="axle-trash-retention" name="retention" min="1" max="3650" value="%d" class="small-text"> %s', (int) $saved['retention'], esc_html__( 'days', 'axle-trash' ) );
+		printf( '<input type="number" id="axle-trash-retention" name="axle_trash_retention" min="1" max="3650" value="%d" class="small-text"> %s', (int) $saved['retention'], esc_html__( 'days', 'axle-trash' ) );
 		echo '<p class="description">' . esc_html__( 'A daily job deletes items older than this for good. Deleted users are kept for the same time.', 'axle-trash' ) . '</p></td></tr>';
 		echo '</tbody></table>';
 		submit_button( __( 'Save settings', 'axle-trash' ) );

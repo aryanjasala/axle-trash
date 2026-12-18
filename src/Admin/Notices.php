@@ -32,8 +32,8 @@ final class Notices implements Service {
 	public function users_notice(): void {
 		global $pagenow;
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads core's own redirect flag.
-		$update = isset( $_GET['update'] ) ? sanitize_key( wp_unslash( $_GET['update'] ) ) : '';
+		// Core's own flag on the page it redirects to after a delete.
+		$update = Request::key( 'update' );
 
 		if ( 'users.php' !== $pagenow || ! in_array( $update, array( 'del', 'del_many' ), true ) ) {
 			return;
@@ -60,17 +60,7 @@ final class Notices implements Service {
 			$row     = Items::describe( $post );
 			$links[] = sprintf(
 				'<a href="%1$s">%2$s</a>',
-				esc_url(
-					wp_nonce_url(
-						Page::url(
-							array(
-								'axle_action' => 'restore',
-								'item'        => $post->ID,
-							) 
-						),
-						'axle_trash_restore_' . $post->ID 
-					) 
-				),
+				esc_url( Page::restore_url( (int) $post->ID ) ),
 				esc_html(
 					/* translators: %s: a user's name. */
 					sprintf( __( 'Undo for %s', 'axle-trash' ), $row['title'] )
