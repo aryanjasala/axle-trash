@@ -76,18 +76,19 @@ final class ItemsTable extends \WP_List_Table {
 	 */
 	public function prepare_items(): void {
 		$this->counts = Items::counts();
-		$page         = Items::page( self::current_view(), $this->get_pagenum(), self::PER_PAGE );
+		$posts        = Items::visible( self::current_view() );
+		$page         = $this->get_pagenum();
 
 		$this->set_pagination_args(
 			array(
-				'total_items' => $page['total'],
+				'total_items' => count( $posts ),
 				'per_page'    => self::PER_PAGE,
 			)
 		);
 
 		$this->_column_headers = array( $this->get_columns(), array(), array(), 'title' );
-		$this->items           = $page['posts'];
-		$this->used            = $this->usage->describe_many( $page['posts'] );
+		$this->items           = array_slice( $posts, ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE );
+		$this->used            = $this->usage->describe_many( $this->items );
 	}
 
 	/**
