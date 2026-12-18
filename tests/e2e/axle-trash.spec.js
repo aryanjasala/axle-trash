@@ -442,4 +442,38 @@ test.describe( 'Axle Trash', () => {
 			await expect( page.locator( '.notice, .updated, .error' ).filter( { hasText: /Axle|trash/i } ), url ).toHaveCount( 0 );
 		}
 	} );
+
+	test( 'a pattern used after a nested attribute still counts as in use', async ( { rest } ) => {
+		const { pattern, post } = seed.patternWithPost( 'NESTED' );
+		wpEval( `wp_update_post( array( 'ID' => ${ post }, 'post_content' => '<!-- wp:block {"lock":{"move":true},"ref":${ pattern }} /-->' ) );` );
+		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
+		expect( wp( 'axle-trash', 'list', '--format=csv', '--fields=id,used' ) ).toContain( 'Used in 1 post' );
+	} );
+
+	test( 'a pattern that was in core trash comes back out of it, so the daily trash job leaves it alone', async ( { rest } ) => {
+		const { pattern } = seed.patternWithPost( 'CORE-TRASH' );
+		wpEval( `wp_trash_post( ${ pattern } );` );
+		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
+		expect( seed.status( pattern ) ).toBe( 'axle_trash' );
+		await rest( 'POST', `/axle-trash/v1/items/${ pattern }/restore` );
+		expect( seed.status( pattern ) ).toBe( 'publish' );
+		expect( parkedMeta( pattern, '_wp_trash_meta_time' ) ).toBe( '' );
+	} );
+
+	test( 'the Trash screen lists a second page of items', async ( { page } ) => {
+		wpEval( 'for ( $i = 0; $i < 23; $i++ ) { $id = wp_insert_post( array( "post_type" => "wp_navigation", "post_status" => "publish", "post_title" => "Menu " . $i ) ); wp_delete_post( $id, true ); }' );
+		await page.goto( '/wp-admin/tools.php?page=axle-trash' );
+		await expect( page.locator( '#the-list tr' ) ).toHaveCount( 20 );
+		await page.goto( '/wp-admin/tools.php?page=axle-trash&paged=2' );
+		await expect( page.locator( '#the-list tr' ) ).toHaveCount( 3 );
+	} );
+
+	test( 'with "Keep the trash" on, deleting the plugin leaves the parked items and the settings', async ( { rest } ) => {
+		const { pattern } = seed.patternWithPost( 'KEEP' );
+		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
+		wp( 'option', 'update', 'axle_trash_settings', '{"kinds":["pattern"],"retention":5,"keep":true}', '--format=json' );
+		wpEval( 'remove_all_filters( "pre_delete_post" ); define( "WP_UNINSTALL_PLUGIN", "axle-trash/axle-trash.php" ); include WP_PLUGIN_DIR . "/axle-trash/uninstall.php";' );
+		expect( seed.status( pattern ) ).toBe( 'axle_trash' );
+		expect( wpEval( 'echo false === get_option( "axle_trash_settings" ) ? "gone" : "left";' ) ).toBe( 'left' );
+	} );
 } );
