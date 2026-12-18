@@ -34,7 +34,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 
 **Only what you could have deleted:**
 
-Each kind checks its own capability, item by item. Templates, parts, menus and fonts need `edit_theme_options`. Patterns follow the usual delete rule. Users need `delete_users`. Nobody sees, counts or restores an item they could not have deleted.
+Each kind checks its own capability, item by item. Templates, parts, menus and fonts need `edit_theme_options`. Patterns follow the usual delete rule. Users need `delete_users`, and restoring one also needs `create_users`. Nobody sees, counts or restores an item they could not have deleted.
 
 **Retention:**
 
@@ -44,7 +44,7 @@ Items stay for 30 days, then a daily job deletes them for good (font files and u
 
 * A restored user comes back with the same ID, login and email. If the login or email now belongs to someone else, the restore is refused and says why.
 * The password is not kept. A restored user gets a new random password, and you see a notice with a "Send a password reset link" button. Nothing is emailed until you press it.
-* You can only restore a user whose role you are allowed to give.
+* You can only restore a user if you are allowed to add users and to give their role.
 * "Attribute all content to" is not touched: the account is kept, the content stays where it went.
 * Multisite: the trash works per site. Deleting a user from the Network Admin, and deleting a whole site, are not covered. Nothing shows in Network Admin.
 * Deactivating the plugin leaves everything parked. Deleting the plugin finishes the parked deletes and removes its data.
@@ -71,7 +71,7 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 
 = For developers =
 
-Every default, limit, list and message has a filter, and every step fires an action: `axle_trash_parked`, `axle_trash_restored`, `axle_trash_deleted` and more. There are abilities for agents (WordPress 6.9+) and a REST route for Undo. The full list is in [the reference](https://github.com/aryanjasala/axle-trash/blob/main/docs/REFERENCE.md).
+Every default, limit, list and message has a filter, and every step fires an action: `axle_trash_parked`, `axle_trash_restored`, `axle_trash_deleted` and more. There is a REST route for the editor's Undo. The full list is in [the reference](https://github.com/aryanjasala/axle-trash/blob/main/docs/REFERENCE.md).
 
 == Installation ==
 
@@ -106,7 +106,7 @@ No. The password hash is not saved. A restored user gets a new random password a
 
 = Who can see the trash? =
 
-Only people who could have deleted the item. Templates, template parts, navigation menus and fonts need the right to edit the theme. A pattern follows the usual rule for deleting that pattern (including its published or private state). Users need the right to delete users. Nothing about other items is shown, counted or returned, in the list, the counts, REST, WP-CLI or the abilities.
+Only people who could have deleted the item. Templates, template parts, navigation menus and fonts need the right to edit the theme. A pattern follows the usual rule for deleting that pattern (including its published or private state). Users need the right to delete users, and restoring one also needs the right to add users. Nothing about other items is shown, counted or returned, in the list, the counts or REST. WP-CLI runs with full rights and sees everything.
 
 = Does it keep my deleted posts and pages? =
 

@@ -248,7 +248,7 @@ final class Items {
 	}
 
 	/**
-	 * A row for the list, the CLI and the abilities: plain data about one parked post.
+	 * A row for the screen and the CLI: plain data about one parked post.
 	 *
 	 * @param \WP_Post $post The parked post.
 	 * @return array{id: int, kind: string, kind_label: string, title: string, deleted_by: int, deleted_by_name: string, deleted_at: int, details: string}

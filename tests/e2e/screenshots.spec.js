@@ -49,13 +49,13 @@ test.describe( 'Screenshots', () => {
 	} );
 
 	test( '3: a deleted account with its content', async () => {
-		await page.goto( `${ SCREEN }&view=users` );
+		await page.goto( `${ SCREEN }&axle_trash_view=users` );
 		await expect( page.locator( 'tr', { hasText: 'Wanda Writer' } ) ).toContainText( 'Authored 1 item' );
 		await shot( page, 3 );
 	} );
 
 	test( '4: a newer template took the name', async () => {
-		await page.goto( `${ SCREEN }&view=site-editor` );
+		await page.goto( `${ SCREEN }&axle_trash_view=site-editor` );
 		await page.locator( 'tr', { hasText: 'Axle clash' } ).hover();
 		await page.getByRole( 'link', { name: /Restore Axle clash/ } ).click();
 		await expect( page.locator( '.axle-confirm' ) ).toBeVisible();

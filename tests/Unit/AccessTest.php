@@ -7,7 +7,6 @@
 
 namespace AryanX\Axle\Trash\Tests\Unit;
 
-use AryanX\Axle\Trash\Abilities;
 use AryanX\Axle\Trash\Items;
 use AryanX\Axle\Trash\Rest\Controller;
 use AryanX\Axle\Trash\Status;
@@ -136,29 +135,6 @@ final class AccessTest extends TestCase {
 		Functions\when( 'get_post' )->justReturn( new \WP_Post( array( 'ID' => 9, 'post_type' => 'wp_template', 'post_status' => 'publish' ) ) );
 
 		$this->assertInstanceOf( \WP_Error::class, ( new Controller( new Trash() ) )->can_restore( new \WP_REST_Request( array( 'id' => 9 ) ) ) );
-	}
-
-	public function test_abilities_check_the_item_before_restore_and_delete(): void {
-		$abilities = new Abilities( new Trash() );
-
-		Functions\when( 'get_post' )->justReturn( $this->parked( 'wp_template' ) );
-		$this->caps = array();
-
-		$this->assertFalse( $abilities->can_act( array( 'id' => 20 ) ) );
-		$this->assertFalse( $abilities->can_act( null ) );
-		$this->assertFalse( $abilities->can_act( array( 'id' => -4 ) ) );
-
-		// The execute methods check again, so calling them directly cannot skip the permission callback.
-		$restore = $abilities->restore_item( array( 'id' => 20 ) );
-		$delete  = $abilities->delete_item( array( 'id' => 20 ) );
-
-		$this->assertInstanceOf( \WP_Error::class, $restore );
-		$this->assertSame( 'axle_trash_forbidden', $restore->get_error_code() );
-		$this->assertInstanceOf( \WP_Error::class, $delete );
-		$this->assertSame( 'axle_trash_forbidden', $delete->get_error_code() );
-
-		$this->caps = array( 'edit_theme_options' );
-		$this->assertTrue( $abilities->can_act( array( 'id' => 20 ) ) );
 	}
 
 	public function test_a_usage_count_only_counts_what_the_person_can_edit(): void {

@@ -59,8 +59,7 @@ final class ItemsTable extends \WP_List_Table {
 	 * @return string A view key, or an empty string for all.
 	 */
 	public static function current_view(): string {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A filter on a list, not a state change.
-		$view = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
+		$view = Request::key( 'axle_trash_view' );
 
 		return isset( Kinds::views()[ $view ] ) ? $view : '';
 	}
@@ -114,7 +113,7 @@ final class ItemsTable extends \WP_List_Table {
 		foreach ( $views as $key => $view ) {
 			$links[ $key ] = sprintf(
 				'<a href="%1$s"%2$s>%3$s <span class="count">(%4$s)</span></a>',
-				esc_url( '' === $view[2] ? $base : add_query_arg( 'view', $view[2], $base ) ),
+				esc_url( '' === $view[2] ? $base : add_query_arg( 'axle_trash_view', $view[2], $base ) ),
 				$view[2] === $current ? ' class="current" aria-current="page"' : '',
 				esc_html( $view[0] ),
 				esc_html( number_format_i18n( $view[1] ) )
@@ -161,7 +160,7 @@ final class ItemsTable extends \WP_List_Table {
 		$row = Items::describe( $item );
 
 		return sprintf(
-			'<input type="checkbox" name="item[]" value="%1$d" id="axle-trash-cb-%1$d" /><label for="axle-trash-cb-%1$d"><span class="screen-reader-text">%2$s</span></label>',
+			'<input type="checkbox" name="axle_trash_item[]" value="%1$d" id="axle-trash-cb-%1$d" /><label for="axle-trash-cb-%1$d"><span class="screen-reader-text">%2$s</span></label>',
 			(int) $item->ID,
 			/* translators: %s: the name of a deleted item. */
 			esc_html( sprintf( __( 'Select %s', 'axle-trash' ), $row['title'] ) )
@@ -176,22 +175,12 @@ final class ItemsTable extends \WP_List_Table {
 	 */
 	protected function column_title( $item ): string {
 		$row     = Items::describe( $item );
-		$restore = wp_nonce_url(
-			add_query_arg(
-				array(
-					'axle_action' => 'restore',
-					'item'        => $item->ID,
-				),
-				Page::url() 
-			),
-			'axle_trash_restore_' . $item->ID 
-		);
-		$delete  = add_query_arg(
+		$restore = Page::restore_url( (int) $item->ID );
+		$delete  = Page::url(
 			array(
-				'axle_action' => 'confirm_delete',
-				'item'        => $item->ID,
-			),
-			Page::url() 
+				'axle_trash_confirm' => 'delete',
+				'axle_trash_item'    => $item->ID,
+			)
 		);
 		$title   = '<strong>' . esc_html( $row['title'] ) . '</strong>';
 
