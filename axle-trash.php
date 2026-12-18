@@ -3,7 +3,7 @@
  * Plugin Name:       Axle Trash
  * Plugin URI:        https://wordpress.org/plugins/axle-trash/
  * Description:       Everything WordPress deletes for good goes to a trash first, and comes back with its original ID: templates, template parts, patterns, navigation menus, fonts and deleted users with their content.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Aryan Jasala
@@ -19,7 +19,7 @@ namespace AryanX\Axle\Trash;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION     = '1.1.0';
+const VERSION     = '1.1.1';
 const PLUGIN_FILE = __FILE__;
 
 // PSR-4: AryanX\Axle\Trash\Foo\Bar lives in src/Foo/Bar.php.
@@ -30,7 +30,7 @@ spl_autoload_register(
 			return;
 		}
 
-		$file = __DIR__ . '/src/' . str_replace( '\\', '/', substr( $class_name, strlen( $prefix ) ) ) . '.php';
+		$file = plugin_dir_path( __FILE__ ) . 'src/' . str_replace( '\\', '/', substr( $class_name, strlen( $prefix ) ) ) . '.php';
 		if ( is_readable( $file ) ) {
 			require $file;
 		}

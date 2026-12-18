@@ -40,7 +40,7 @@ WordPress has no trash for most of what the Site Editor deletes. Delete a templa
 - If a newer template took the same name, Restore offers to move the newer one to the trash
 - Each kind checks its own capability, per item. Nobody sees, counts or restores an item they could not have deleted
 - Items stay 30 days by default, then a daily job deletes them for good, font files included. Retention and kinds are settings
-- WP-CLI, REST, abilities, Site Health, privacy tools and hooks for every part. Deleting the plugin finishes the parked deletes, so nothing stays hidden
+- WP-CLI, a REST route for Undo, Site Health, privacy tools and hooks for every part. Deleting the plugin finishes the parked deletes, so nothing stays hidden
 
 ## Install
 
@@ -85,7 +85,7 @@ wp axle-trash restore 412
 
 | Doc | What it covers |
 | --- | --- |
-| [Reference](docs/REFERENCE.md) | What gets parked, the Trash screen, retention, hooks, WP-CLI, REST, abilities, privacy and data |
+| [Reference](docs/REFERENCE.md) | What gets parked, the Trash screen, retention, hooks, WP-CLI, REST, privacy and data |
 | [Development](docs/DEVELOPMENT.md) | Local setup, commands and tests |
 | [Contributing](docs/CONTRIBUTING.md) | Pull requests, required checks and PR titles |
 | [Releasing](docs/RELEASING.md) | How merged pull requests become releases |
@@ -112,10 +112,10 @@ src/
 ├── Retention.php        the daily purge
 ├── Editor.php           loads the Undo script
 ├── Privacy.php          policy text, exporter, eraser
-├── Abilities.php        list, restore, delete
 ├── Admin/Page.php       Tools > Trash
 ├── Admin/ItemsTable.php the list
 ├── Admin/Notices.php    Undo after Users > Delete
+├── Admin/Request.php    read-only view arguments
 ├── Cli/Command.php      wp axle-trash
 ├── Health/SiteHealth.php
 └── Rest/Controller.php  POST items/{id}/restore

@@ -223,18 +223,10 @@ test.describe( 'Axle Trash', () => {
 		expect( seed.status( pattern ) ).toBeNull();
 	} );
 
-	test( 'abilities list, restore and delete with the right annotations', async ( { rest } ) => {
-		test.skip( 'true' !== seed.json( 'return function_exists( "wp_register_ability" ) ? "true" : "false";' ), 'Abilities API needs WordPress 6.9' );
-		const { pattern } = seed.patternWithPost( 'ABIL' );
-		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
-		const listed = seed.json( '$r = wp_get_ability( "axle-trash/list-items" ); wp_set_current_user( 1 ); $out = $r->execute( array() ); return array( $out["total"], $r->get_meta()["annotations"] );' );
-		expect( listed[ 0 ] ).toBe( 1 );
-		expect( listed[ 1 ].readonly ).toBe( true );
-		const del = seed.json( '$r = wp_get_ability( "axle-trash/delete-item" ); return $r->get_meta()["annotations"];' );
-		expect( del.destructive ).toBe( true );
-		const restored = seed.json( `wp_set_current_user( 1 ); $r = wp_get_ability( "axle-trash/restore-item" ); return $r->execute( array( "id" => ${ pattern } ) );` );
-		expect( restored.restored ).toBe( true );
-		expect( seed.status( pattern ) ).toBe( 'publish' );
+	test( 'no abilities are registered, so nothing can be run remotely through the Abilities API', async () => {
+		test.skip( 'true' !== seed.json( 'return function_exists( "wp_get_abilities" ) ? "true" : "false";' ), 'Abilities API needs WordPress 6.9' );
+		const names = seed.json( 'return array_values( array_filter( array_map( static function ( $a ) { return $a->get_name(); }, array_values( wp_get_abilities() ) ), static function ( $n ) { return 0 === strpos( $n, "axle-trash" ); } ) );' );
+		expect( names ).toEqual( [] );
 	} );
 
 	test( 'privacy exporter finds a trashed account by email and the eraser removes it', async () => {
@@ -334,7 +326,7 @@ test.describe( 'Axle Trash', () => {
 		expect( saved ).not.toContain( 'user_activation_key' );
 		expect( saved ).not.toContain( oldHash );
 
-		await page.goto( '/wp-admin/tools.php?page=axle-trash&view=users' );
+		await page.goto( '/wp-admin/tools.php?page=axle-trash&axle_trash_view=users' );
 		const row = page.locator( 'tr', { hasText: 'Wanda Writer' } );
 		await row.hover();
 		await row.getByRole( 'link', { name: /Restore/ } ).click();
@@ -407,24 +399,33 @@ test.describe( 'Axle Trash', () => {
 		expect( seed.status( draft ) ).toBe( 'draft' );
 	} );
 
-	test( 'a request to the Trash screen without its nonce changes nothing', async ( { request, rest } ) => {
+	test( 'a request that changes the trash without its nonce changes nothing', async ( { request, rest } ) => {
 		const { pattern } = seed.patternWithPost( 'NONCE' );
 		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
 
+		// The list's own form posts to the screen.
 		for ( const form of [
-			{ axle_action: 'delete', 'item[]': String( pattern ) },
-			{ axle_action: 'empty' },
-			{ action: 'delete', 'item[]': String( pattern ) },
+			{ action: 'delete', 'axle_trash_item[]': String( pattern ) },
+			{ action: 'restore', 'axle_trash_item[]': String( pattern ) },
 			{ axle_trash_empty: 'Empty the trash' },
-			{ axle_action: 'send_reset', item: '1' },
 		] ) {
 			const response = await request.post( '/wp-admin/tools.php?page=axle-trash', { form, maxRedirects: 0 } );
 			expect( response.status() ).toBe( 403 );
 		}
-		const get = await request.get( `/wp-admin/tools.php?page=axle-trash&axle_action=restore&item=${ pattern }`, { maxRedirects: 0 } );
+
+		// Everything else goes through admin-post.php.
+		for ( const form of [
+			{ action: 'axle_trash_delete', 'axle_trash_item[]': String( pattern ) },
+			{ action: 'axle_trash_empty' },
+			{ action: 'axle_trash_restore', axle_trash_item: String( pattern ), axle_trash_replace: '1' },
+			{ action: 'axle_trash_send_reset', axle_trash_user: '1' },
+			{ action: 'axle_trash_save_settings', axle_trash_retention: '1' },
+		] ) {
+			const response = await request.post( '/wp-admin/admin-post.php', { form, maxRedirects: 0 } );
+			expect( response.status() ).toBe( 403 );
+		}
+		const get = await request.get( `/wp-admin/admin-post.php?action=axle_trash_restore&axle_trash_item=${ pattern }`, { maxRedirects: 0 } );
 		expect( get.status() ).toBe( 403 );
-		const settings = await request.post( '/wp-admin/admin-post.php', { form: { action: 'axle_trash_save_settings', retention: '1' }, maxRedirects: 0 } );
-		expect( settings.status() ).toBe( 403 );
 
 		expect( seed.status( pattern ) ).toBe( 'axle_trash' );
 		expect( seed.json( 'return false === get_option( "axle_trash_settings" );' ) ).toBe( true );

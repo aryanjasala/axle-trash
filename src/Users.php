@@ -154,6 +154,11 @@ final class Users {
 			return new \WP_Error( 'axle_trash_role_not_allowed', __( 'This account had a role you are not allowed to give, so you cannot restore it.', 'axle-trash' ), array( 'status' => 403 ) );
 		}
 
+		// Nor an account they could not add on Users > Add New.
+		if ( ! $this->may_add( $exists ) ) {
+			return new \WP_Error( 'axle_trash_cannot_add_user', __( 'You are not allowed to add users, so you cannot restore this account.', 'axle-trash' ), array( 'status' => 403 ) );
+		}
+
 		if ( $exists && ! is_multisite() ) {
 			return new \WP_Error( 'axle_trash_user_exists', __( 'Someone else has this user ID now, so the account cannot come back with it.', 'axle-trash' ), array( 'status' => 409 ) );
 		}
@@ -388,6 +393,22 @@ final class Users {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Whether the current person may add this account to the site, as core asks on Users > Add New:
+	 * `create_users` for an account that no longer exists, and on multisite `promote_users` for an
+	 * account that is still on the network and only comes back to this site. WP-CLI and cron (no user) may.
+	 *
+	 * @param bool $exists Whether the account still exists.
+	 * @return bool
+	 */
+	private function may_add( bool $exists ): bool {
+		if ( get_current_user_id() <= 0 ) {
+			return true;
+		}
+
+		return current_user_can( $exists && is_multisite() ? 'promote_users' : 'create_users' );
 	}
 
 	/**

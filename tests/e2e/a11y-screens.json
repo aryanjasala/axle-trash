@@ -43,7 +43,7 @@
           "args": []
         }
       ],
-      "url": "/wp-admin/tools.php?page=axle-trash&view=site-editor",
+      "url": "/wp-admin/tools.php?page=axle-trash&axle_trash_view=site-editor",
       "cleanup": [
         {
           "js": "seed.js",
@@ -61,7 +61,7 @@
           "args": []
         }
       ],
-      "url": "/wp-admin/tools.php?page=axle-trash&view=users",
+      "url": "/wp-admin/tools.php?page=axle-trash&axle_trash_view=users",
       "cleanup": [
         {
           "js": "seed.js",
@@ -80,7 +80,7 @@
           "save": "ids"
         }
       ],
-      "url": "/wp-admin/tools.php?page=axle-trash&axle_action=confirm_delete&item={ids.pattern}",
+      "url": "/wp-admin/tools.php?page=axle-trash&axle_trash_confirm=delete&axle_trash_item={ids.pattern}",
       "cleanup": [
         {
           "js": "seed.js",
@@ -104,7 +104,7 @@
           "save": "ids"
         }
       ],
-      "url": "/wp-admin/tools.php?page=axle-trash&view=users",
+      "url": "/wp-admin/tools.php?page=axle-trash&axle_trash_view=users",
       "steps": [
         {
           "hover": "tr:has-text('Wanda')"
@@ -134,7 +134,7 @@
           "save": "ids"
         }
       ],
-      "url": "/wp-admin/tools.php?page=axle-trash&view=site-editor",
+      "url": "/wp-admin/tools.php?page=axle-trash&axle_trash_view=site-editor",
       "steps": [
         {
           "hover": "tr:has-text('Axle clash')"
@@ -189,7 +189,7 @@
           "args": []
         }
       ],
-      "url": "/wp-admin/tools.php?page=axle-trash&axle_done=restored&n=2&m=1",
+      "url": "/wp-admin/tools.php?page=axle-trash&axle_trash_done=restored&axle_trash_count=2&axle_trash_left=1",
       "cleanup": [
         {
           "js": "seed.js",

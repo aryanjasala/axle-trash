@@ -70,7 +70,7 @@ final class Plugin {
 	}
 
 	/**
-	 * The plugin's services: one per concern (settings screen, abilities, WP-CLI, ...).
+	 * The plugin's services: one per concern (screen, REST route, privacy tools, ...).
 	 *
 	 * @return Service[]
 	 */
@@ -86,7 +86,6 @@ final class Plugin {
 			new Controller( $this->trash ),
 			new SiteHealth(),
 			new Privacy( $this->trash ),
-			new Abilities( $this->trash ),
 		);
 	}
 
