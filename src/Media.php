@@ -293,7 +293,7 @@ final class Media {
 	}
 
 	/**
-	 * Keeps a silent index file in the trash folder, so a directory listing shows nothing.
+	 * Keeps a silent index file and a deny rule in the trash folder, so a directory listing shows nothing and Apache does not serve the files.
 	 *
 	 * @param \WP_Filesystem_Base $fs  The filesystem.
 	 * @param string              $dir The trash folder.
@@ -301,6 +301,11 @@ final class Media {
 	private function protect( $fs, string $dir ): void {
 		if ( ! $fs->exists( $dir . '/index.php' ) ) {
 			$fs->put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" );
+		}
+
+		// Held files are deleted content: a web server that reads .htaccess must not serve them.
+		if ( ! $fs->exists( $dir . '/.htaccess' ) ) {
+			$fs->put_contents( $dir . '/.htaccess', "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n" );
 		}
 	}
 
