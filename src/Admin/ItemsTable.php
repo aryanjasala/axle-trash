@@ -251,7 +251,16 @@ final class ItemsTable extends \WP_List_Table {
 	protected function column_used( $item ): string {
 		$text = $this->used[ (int) $item->ID ] ?? '';
 
-		return '' === $text ? '<span class="axle-muted">' . esc_html__( 'Not found in posts', 'axle-trash' ) . '</span>' : esc_html( $text );
+		if ( '' !== $text ) {
+			return esc_html( $text );
+		}
+
+		// Only these are looked up in posts. For the rest there is nothing to say.
+		if ( ! in_array( $item->post_type, array( 'wp_block', 'wp_navigation', 'wp_template' ), true ) ) {
+			return '<span class="axle-muted" aria-hidden="true">&mdash;</span><span class="screen-reader-text">' . esc_html__( 'Not applicable', 'axle-trash' ) . '</span>';
+		}
+
+		return '<span class="axle-muted">' . esc_html__( 'Not found in posts', 'axle-trash' ) . '</span>';
 	}
 
 	/**

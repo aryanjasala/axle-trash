@@ -467,7 +467,7 @@ final class Page implements Service {
 
 		$this->notice();
 
-		echo '<p class="axle-intro">' . esc_html__( 'Things WordPress deletes for good wait here: templates, template parts, patterns, navigation menus and fonts from the Site Editor, and users deleted with their content. Restore brings one back with its original ID.', 'axle-trash' ) . '</p>';
+		echo '<p class="axle-intro">' . esc_html__( 'Things WordPress deletes for good wait here: templates, template parts, patterns, navigation menus and fonts from the Site Editor, classic menus, and users deleted with their content. Restore brings one back with its original ID.', 'axle-trash' ) . '</p>';
 
 		$this->confirm();
 
@@ -595,6 +595,9 @@ final class Page implements Service {
 			'axle_trash_email_taken'      => __( 'The email address now belongs to someone else, so the account cannot come back.', 'axle-trash' ),
 			'axle_trash_parent_parked'    => $this->trash->message( 'parent_parked' ),
 			'axle_trash_user_data'        => __( 'This snapshot has no saved account, so it cannot be restored.', 'axle-trash' ),
+			'axle_trash_menu_data'        => __( 'This snapshot has no saved menu, so it cannot be restored.', 'axle-trash' ),
+			'axle_trash_menu_id_taken'    => __( 'Something else has this menu ID now, so the menu cannot come back with it.', 'axle-trash' ),
+			'axle_trash_menu_name_taken'  => __( 'A menu with this name exists now. Rename or delete it first, then restore this one.', 'axle-trash' ),
 			'axle_trash_role_not_allowed' => __( 'This account had a role you are not allowed to give, so you cannot restore it.', 'axle-trash' ),
 			'axle_trash_cannot_add_user'  => __( 'You are not allowed to add users, so you cannot restore this account.', 'axle-trash' ),
 		);
@@ -673,6 +676,13 @@ final class Page implements Service {
 				implode( ', ', array_slice( $names, 0, 5 ) ) . ( count( $names ) > 5 ? sprintf( /* translators: %d: number of further items. */ __( ' and %d more', 'axle-trash' ), count( $names ) - 5 ) : '' )
 			)
 		) . '</p>';
+
+		foreach ( $posts as $post ) {
+			if ( Status::MENU === $post->post_type ) {
+				echo '<p>' . esc_html__( 'Deleting a classic menu also deletes its items for good.', 'axle-trash' ) . '</p>';
+				break;
+			}
+		}
 
 		foreach ( $posts as $post ) {
 			if ( Status::SNAPSHOT === $post->post_type ) {
