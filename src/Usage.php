@@ -89,6 +89,11 @@ final class Usage {
 				$count = $this->pages_using( $post->post_name );
 				/* translators: %s: a number of pages. */
 				return $this->phrase( $count, __( 'Used by %s page', 'axle-trash' ), __( 'Used by %s pages', 'axle-trash' ) );
+			case Status::MENU:
+				$locations = ( new Menus( new Trash() ) )->summary( $post->ID )['locations'];
+
+				/* translators: %s: theme location keys, separated by commas. */
+				return array() === $locations ? '' : sprintf( __( 'Was shown in: %s', 'axle-trash' ), implode( ', ', $locations ) );
 			case Status::SNAPSHOT:
 				$count = ( new Users() )->content_count( $post->ID );
 				/* translators: %s: a number of items. */
