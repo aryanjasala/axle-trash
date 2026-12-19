@@ -68,20 +68,30 @@ final class Command {
 			\WP_CLI::error( 'Unknown kind. Use one of: ' . implode( ', ', array_keys( Kinds::all() ) ) );
 		}
 
+		$picked = array();
+
 		foreach ( Items::visible( '', false ) as $post ) {
-			$row = Items::describe( $post );
-
-			if ( '' !== $kind && $row['kind'] !== $kind ) {
-				continue;
+			if ( '' === $kind || Items::describe( $post )['kind'] === $kind ) {
+				$picked[] = $post;
 			}
+		}
 
+		// One scan of the posts for each chunk, not one per item.
+		$used = array();
+
+		foreach ( array_chunk( $picked, 50 ) as $chunk ) {
+			$used += $usage->describe_many( $chunk );
+		}
+
+		foreach ( $picked as $post ) {
+			$row    = Items::describe( $post );
 			$rows[] = array(
 				'id'         => $row['id'],
 				'kind'       => $row['kind'],
 				'title'      => $row['title'],
 				'deleted_by' => '' !== $row['deleted_by_name'] ? $row['deleted_by_name'] : '-',
 				'deleted_at' => $row['deleted_at'] > 0 ? gmdate( 'Y-m-d H:i:s', $row['deleted_at'] ) : '-',
-				'used'       => $usage->describe( $post ),
+				'used'       => $used[ $post->ID ] ?? '',
 			);
 		}
 

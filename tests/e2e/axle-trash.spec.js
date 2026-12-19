@@ -442,4 +442,11 @@ test.describe( 'Axle Trash', () => {
 			await expect( page.locator( '.notice, .updated, .error' ).filter( { hasText: /Axle|trash/i } ), url ).toHaveCount( 0 );
 		}
 	} );
+
+	test( 'a pattern used after a nested attribute still counts as in use', async ( { rest } ) => {
+		const { pattern, post } = seed.patternWithPost( 'NESTED' );
+		wpEval( `wp_update_post( array( 'ID' => ${ post }, 'post_content' => '<!-- wp:block {"lock":{"move":true},"ref":${ pattern }} /-->' ) );` );
+		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
+		expect( wp( 'axle-trash', 'list', '--format=csv' ) ).toContain( 'Used in 1 post' );
+	} );
 } );
