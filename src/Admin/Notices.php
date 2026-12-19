@@ -11,6 +11,7 @@ use AryanX\Axle\Trash\Interceptor;
 use AryanX\Axle\Trash\Items;
 use AryanX\Axle\Trash\Service;
 use AryanX\Axle\Trash\Status;
+use AryanX\Axle\Trash\Users;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -49,6 +50,7 @@ final class Notices implements Service {
 		delete_transient( Interceptor::RECENT . $uid );
 
 		$links = array();
+		$gave  = false;
 
 		foreach ( $list as $id ) {
 			$post = get_post( (int) $id );
@@ -58,6 +60,7 @@ final class Notices implements Service {
 			}
 
 			$row     = Items::describe( $post );
+			$gave    = $gave || ( new Users() )->summary( (int) $post->ID )['moved'] > 0;
 			$links[] = sprintf(
 				'<a href="%1$s">%2$s</a>',
 				esc_url( Page::restore_url( (int) $post->ID ) ),
@@ -74,7 +77,7 @@ final class Notices implements Service {
 
 		printf(
 			'<div class="notice notice-info is-dismissible"><p>%1$s %2$s</p></div>',
-			esc_html__( 'Moved to Tools > Trash. The account and what was deleted with it stay there until you restore it or the retention runs out.', 'axle-trash' ),
+			esc_html( $gave ? __( 'Moved to Tools > Trash. The account stays there until you restore it or the retention runs out. Restoring it also hands back the content you attributed to someone else, as long as it was not edited since.', 'axle-trash' ) : __( 'Moved to Tools > Trash. The account and what was deleted with it stay there until you restore it or the retention runs out.', 'axle-trash' ) ),
 			wp_kses( implode( ' &middot; ', $links ), array( 'a' => array( 'href' => array() ) ) )
 		);
 	}
