@@ -30,7 +30,8 @@ final class Settings {
 		$saved = is_array( $saved ) ? $saved : array();
 		$known = array_keys( Kinds::all() );
 
-		$kinds = isset( $saved['kinds'] ) && is_array( $saved['kinds'] ) ? array_values( array_intersect( $known, array_map( 'strval', $saved['kinds'] ) ) ) : $known;
+		// Media files are opt in: their files stay on disk while they wait.
+		$kinds = isset( $saved['kinds'] ) && is_array( $saved['kinds'] ) ? array_values( array_intersect( $known, array_map( 'strval', $saved['kinds'] ) ) ) : array_values( array_diff( $known, array( Kinds::MEDIA ) ) );
 		$days  = isset( $saved['retention'] ) ? (int) $saved['retention'] : self::DEFAULT_DAYS;
 
 		return array(
@@ -50,7 +51,7 @@ final class Settings {
 		/**
 		 * Filters the kinds the trash keeps.
 		 *
-		 * @param string[] $kinds Kind keys: template, template_part, pattern, navigation, font, user.
+		 * @param string[] $kinds Kind keys: template, template_part, pattern, navigation, font, menu, media, user.
 		 */
 		$filtered = (array) apply_filters( 'axle_trash_kinds', self::saved()['kinds'] );
 

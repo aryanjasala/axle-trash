@@ -69,13 +69,28 @@ final class Trash {
 		 * Fires after an item is parked in the trash.
 		 *
 		 * @param int      $post_id The post ID, which stays the same.
-		 * @param string   $kind    Kind key, or `user_content` for something a deleted user owned.
+		 * @param string   $kind    Kind key, or `user_content` for something a deleted user owned, `menu_item` for an item of a deleted classic menu.
 		 * @param \WP_Post $post    The post as it was before parking.
 		 * @param int      $batch   The snapshot or font family it travels with, or zero.
 		 */
-		do_action( 'axle_trash_parked', $post->ID, $batch > 0 && 'wp_font_face' !== $post->post_type ? 'user_content' : Kinds::for_post_type( $post->post_type ), $post, $batch );
+		do_action( 'axle_trash_parked', $post->ID, $this->parked_kind( $post, $batch ), $post, $batch );
 
 		return true;
+	}
+
+	/**
+	 * The kind reported when a post is parked.
+	 *
+	 * @param \WP_Post $post  The post.
+	 * @param int      $batch The snapshot or font family it travels with, or zero.
+	 * @return string
+	 */
+	private function parked_kind( \WP_Post $post, int $batch ): string {
+		if ( $batch > 0 && 'nav_menu_item' === $post->post_type ) {
+			return 'menu_item';
+		}
+
+		return $batch > 0 && 'wp_font_face' !== $post->post_type ? 'user_content' : Kinds::for_post_type( $post->post_type );
 	}
 
 	/**
@@ -96,8 +111,20 @@ final class Trash {
 			return ( new Users() )->restore( $id );
 		}
 
+		if ( Status::MENU === $post->post_type ) {
+			return ( new Menus( $this ) )->restore( $id );
+		}
+
 		if ( 'wp_font_face' === $post->post_type && $post->post_parent > 0 && Status::STATUS === get_post_status( $post->post_parent ) ) {
 			return new \WP_Error( 'axle_trash_parent_parked', $this->message( 'parent_parked' ), array( 'status' => 409 ) );
+		}
+
+		if ( 'attachment' === $post->post_type ) {
+			$back = ( new Media() )->release( $id );
+
+			if ( is_wp_error( $back ) ) {
+				return $back;
+			}
 		}
 
 		$conflict = $this->conflict( $post );
@@ -215,11 +242,11 @@ final class Trash {
 			return new \WP_Error( 'axle_trash_missing', $this->message( 'missing' ), array( 'status' => 404 ) );
 		}
 
-		$kind = Status::SNAPSHOT === $post->post_type ? Kinds::USER : Kinds::for_post_type( $post->post_type );
+		$kind = Kinds::for_post_type( $post->post_type );
 
 		foreach ( $this->batch_members( $id, $limit ) as $member ) {
 			if ( Status::STATUS === $member->post_status ) {
-				wp_delete_post( $member->ID, true );
+				$this->delete_post( $member );
 			} else {
 				// Core's own trash keeps what it already had. It only loses its link to the snapshot.
 				delete_post_meta( $member->ID, Status::META_BATCH );
@@ -232,7 +259,7 @@ final class Trash {
 			return $left;
 		}
 
-		wp_delete_post( $id, true );
+		$this->delete_post( $post );
 		$this->flush( $post->post_type );
 
 		/**
@@ -245,6 +272,26 @@ final class Trash {
 		do_action( 'axle_trash_deleted', $id, $kind, $post );
 
 		return 0;
+	}
+
+	/**
+	 * Deletes a parked post for good. Files an attachment held in the trash folder go with it,
+	 * and core is kept from deleting whatever a newer upload now has at the old paths.
+	 *
+	 * @param \WP_Post $post The parked post.
+	 */
+	private function delete_post( \WP_Post $post ): void {
+		$held = 'attachment' === $post->post_type && ( new Media() )->discard( $post->ID );
+
+		if ( $held ) {
+			add_filter( 'wp_delete_file', '__return_empty_string', PHP_INT_MAX );
+		}
+
+		wp_delete_post( $post->ID, true );
+
+		if ( $held ) {
+			remove_filter( 'wp_delete_file', '__return_empty_string', PHP_INT_MAX );
+		}
 	}
 
 	/**

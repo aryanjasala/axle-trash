@@ -43,6 +43,13 @@ final class Interceptor implements Service {
 	private ?array $deleting = null;
 
 	/**
+	 * Classic menus.
+	 *
+	 * @var Menus
+	 */
+	private Menus $menus;
+
+	/**
 	 * Top-level items parked in this request, in order.
 	 *
 	 * @var int[]
@@ -58,6 +65,7 @@ final class Interceptor implements Service {
 	public function __construct( Trash $trash, Users $users ) {
 		$this->trash = $trash;
 		$this->users = $users;
+		$this->menus = new Menus( $trash );
 	}
 
 	/**
@@ -70,6 +78,9 @@ final class Interceptor implements Service {
 		add_action( 'deleted_user', array( $this, 'after_user_delete' ), 10, 1 );
 		add_action( 'trashed_post', array( $this, 'link_core_trash' ), 10, 1 );
 		add_filter( 'rest_post_dispatch', array( $this, 'annotate_response' ), 10, 3 );
+		add_filter( 'get_objects_in_term', array( $this->menus, 'mark' ), 10, 3 );
+		add_action( 'pre_delete_term', array( $this->menus, 'before_term' ), 10, 2 );
+		add_action( 'wp_delete_nav_menu', array( $this->menus, 'done' ) );
 	}
 
 	/**
@@ -87,12 +98,22 @@ final class Interceptor implements Service {
 			return $check;
 		}
 
-		if ( Status::STATUS === $post->post_status || Status::SNAPSHOT === $post->post_type ) {
+		if ( Status::STATUS === $post->post_status || in_array( $post->post_type, array( Status::SNAPSHOT, Status::MENU ), true ) ) {
 			return $check;
+		}
+
+		// A menu item that goes with its menu: parked with the menu. Removing one item from a menu is still core's.
+		if ( 'nav_menu_item' === $post->post_type && $this->menus->park_item( $post ) ) {
+			return $post;
 		}
 
 		if ( $this->owned_by_deleted_user( $post ) ) {
 			return $this->trash->park( $post, (int) $this->deleting['batch'] ) ? $post : $check;
+		}
+
+		// Media files move with the post, so they have their own path.
+		if ( 'attachment' === $post->post_type ) {
+			return $this->park_media( $check, $post );
 		}
 
 		$kind = Kinds::for_post_type( $post->post_type );
@@ -146,7 +167,40 @@ final class Interceptor implements Service {
 			return $this->trash->park( $post, (int) $this->deleting['batch'] ) ? $post : $check;
 		}
 
-		return $check;
+		return $this->park_media( $check, $post );
+	}
+
+	/**
+	 * Parks an attachment that is deleted for good, and moves its files out of the way.
+	 *
+	 * @param mixed    $check Null to let core go on.
+	 * @param \WP_Post $post  The attachment.
+	 * @return mixed The post when it was parked. The input otherwise.
+	 */
+	private function park_media( $check, \WP_Post $post ) {
+		if ( null !== $check || ! Settings::keeps( Kinds::MEDIA ) ) {
+			return $check;
+		}
+
+		// Core empties its own media trash on a schedule. That file already had its grace period.
+		if ( 'trash' === $post->post_status && doing_action( 'wp_scheduled_delete' ) ) {
+			return $check;
+		}
+
+		/** This filter is documented in src/Interceptor.php. */
+		if ( ! apply_filters( 'axle_trash_park', true, $post, Kinds::MEDIA ) ) {
+			return $check;
+		}
+
+		if ( ! $this->trash->park( $post ) ) {
+			return $check;
+		}
+
+		( new Media() )->hold( $post->ID );
+
+		$this->parked[] = $post->ID;
+
+		return $post;
 	}
 
 	/**

@@ -18,6 +18,12 @@ final class Kinds {
 	/** The user snapshot kind. */
 	public const USER = 'user';
 
+	/** The media file kind. Off by default: the files stay on disk while they wait. */
+	public const MEDIA = 'media';
+
+	/** The classic menu snapshot kind. */
+	public const MENU = 'menu';
+
 	/**
 	 * Every kind: label, plural label, the view it belongs to, its post types and
 	 * the capability that stands for "could have deleted it".
@@ -61,6 +67,20 @@ final class Kinds {
 				'types'  => array( 'wp_font_family', 'wp_font_face' ),
 				'cap'    => 'edit_theme_options',
 			),
+			self::MEDIA     => array(
+				'label'  => __( 'Media file', 'axle-trash' ),
+				'plural' => __( 'Media files', 'axle-trash' ),
+				'view'   => 'media',
+				'types'  => array( 'attachment' ),
+				'cap'    => 'delete_post',
+			),
+			self::MENU      => array(
+				'label'  => __( 'Classic menu', 'axle-trash' ),
+				'plural' => __( 'Classic menus', 'axle-trash' ),
+				'view'   => 'menus',
+				'types'  => array( Status::MENU ),
+				'cap'    => 'edit_theme_options',
+			),
 			self::USER      => array(
 				'label'  => __( 'User', 'axle-trash' ),
 				'plural' => __( 'Users', 'axle-trash' ),
@@ -80,6 +100,8 @@ final class Kinds {
 		return array(
 			'site-editor' => __( 'Site Editor', 'axle-trash' ),
 			'fonts'       => __( 'Fonts', 'axle-trash' ),
+			'menus'       => __( 'Menus', 'axle-trash' ),
+			'media'       => __( 'Media', 'axle-trash' ),
 			'users'       => __( 'Users', 'axle-trash' ),
 		);
 	}
@@ -148,7 +170,7 @@ final class Kinds {
 		 * person could not have deleted are never listed or counted for them.
 		 *
 		 * @param string $cap  Capability.
-		 * @param string $kind Kind key: template, template_part, pattern, navigation, font or user.
+		 * @param string $kind Kind key: template, template_part, pattern, navigation, font, menu, media or user.
 		 */
 		$filtered = (string) apply_filters( 'axle_trash_capability', $cap, $kind );
 

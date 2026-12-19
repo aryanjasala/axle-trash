@@ -15,6 +15,7 @@ foreach ( array(
 	'KB_IN_BYTES'       => 1024,
 	'MB_IN_BYTES'       => 1048576,
 	'ARRAY_N'           => 'ARRAY_N',
+	'ARRAY_A'           => 'ARRAY_A',
 ) as $name => $value ) {
 	defined( $name ) || define( $name, $value );
 }
@@ -198,6 +199,29 @@ if ( ! class_exists( 'WP_Query' ) ) {
 		 */
 		public function get( $key, $default = '' ) {
 			return $this->query_vars[ $key ] ?? $default;
+		}
+	}
+}
+
+if ( ! class_exists( 'WP_Term' ) ) {
+	/**
+	 * A term built from an array of fields.
+	 */
+	#[\AllowDynamicProperties]
+	class WP_Term {
+		/** @var int */
+		public $term_id = 0;
+		/** @var string */
+		public $name = '';
+		/** @var string */
+		public $slug = '';
+		/** @var int */
+		public $term_group = 0;
+
+		public function __construct( $fields = array() ) {
+			foreach ( (array) $fields as $key => $value ) {
+				$this->$key = $value;
+			}
 		}
 	}
 }

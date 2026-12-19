@@ -22,11 +22,13 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 
 * Templates, template parts, patterns (synced or not) and navigation menus deleted in the Site Editor.
 * Font families, with their faces and their files on disk.
+* Classic menus deleted in Appearance > Menus, with their items and theme locations.
+* Media files, when you switch them on in the settings: the original and every generated size wait in a folder inside uploads.
 * Users deleted with "Delete all content": the account's profile and meta (not its password), and every post, custom post and attachment that WordPress would have deleted for good. Upload files stay where they are.
 
 **The Trash screen (Tools > Trash):**
 
-* Views for Site Editor, Fonts and Users, with counts.
+* Views for Site Editor, Fonts, Menus, Media and Users, with counts.
 * Who deleted each item and when, and what still uses it: "Used in 34 posts" for a pattern, "Used by 12 pages" for a template.
 * Restore, Delete permanently (with a confirm step), bulk actions and Empty the trash.
 * If a newer template took the same name, Restore offers to move the newer one to the trash.
