@@ -107,6 +107,11 @@ final class Interceptor implements Service {
 			return $this->trash->park( $post, (int) $this->deleting['batch'] ) ? $post : $check;
 		}
 
+		// Media files move with the post, so they have their own path.
+		if ( 'attachment' === $post->post_type ) {
+			return $this->park_media( $check, $post );
+		}
+
 		$kind = Kinds::for_post_type( $post->post_type );
 
 		if ( '' === $kind || ! Settings::keeps( $kind ) ) {
@@ -158,7 +163,40 @@ final class Interceptor implements Service {
 			return $this->trash->park( $post, (int) $this->deleting['batch'] ) ? $post : $check;
 		}
 
-		return $check;
+		return $this->park_media( $check, $post );
+	}
+
+	/**
+	 * Parks an attachment that is deleted for good, and moves its files out of the way.
+	 *
+	 * @param mixed    $check Null to let core go on.
+	 * @param \WP_Post $post  The attachment.
+	 * @return mixed The post when it was parked. The input otherwise.
+	 */
+	private function park_media( $check, \WP_Post $post ) {
+		if ( null !== $check || ! Settings::keeps( Kinds::MEDIA ) ) {
+			return $check;
+		}
+
+		// Core empties its own media trash on a schedule. That file already had its grace period.
+		if ( 'trash' === $post->post_status && doing_action( 'wp_scheduled_delete' ) ) {
+			return $check;
+		}
+
+		/** This filter is documented in src/Interceptor.php. */
+		if ( ! apply_filters( 'axle_trash_park', true, $post, Kinds::MEDIA ) ) {
+			return $check;
+		}
+
+		if ( ! $this->trash->park( $post ) ) {
+			return $check;
+		}
+
+		( new Media() )->hold( $post->ID );
+
+		$this->parked[] = $post->ID;
+
+		return $post;
 	}
 
 	/**

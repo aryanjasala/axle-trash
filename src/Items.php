@@ -84,6 +84,11 @@ final class Items {
 			}
 		}
 
+		// The Media Library asks for this too.
+		if ( 'attachment' === $post->post_type ) {
+			$need[] = 'upload_files';
+		}
+
 		foreach ( array_unique( array_filter( $need ) ) as $cap ) {
 			if ( ! user_can( $user_id, $cap ) ) {
 				return false;
@@ -272,6 +277,9 @@ final class Items {
 			$title   = '' !== $summary['name'] ? $summary['name'] : $title;
 			/* translators: %s: a number of menu items. */
 			$details = sprintf( _n( '%s item', '%s items', $summary['items'], 'axle-trash' ), number_format_i18n( $summary['items'] ) );
+		} elseif ( 'attachment' === $post->post_type ) {
+			$file    = (string) get_post_meta( $post->ID, '_wp_attached_file', true );
+			$details = '' !== $file ? basename( $file ) : '';
 		} elseif ( 'wp_font_face' === $post->post_type ) {
 			$family = $post->post_parent > 0 ? get_post( $post->post_parent ) : null;
 			$title  = $family instanceof \WP_Post ? $family->post_title . ' ' . $title : $title;
