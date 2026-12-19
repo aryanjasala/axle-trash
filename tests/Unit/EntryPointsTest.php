@@ -206,6 +206,7 @@ final class EntryPointsTest extends TestCase {
 			array(
 				'kinds'     => array( 'template' ),
 				'retention' => 3650,
+				'keep'      => false,
 			),
 			$this->options['axle_trash_settings']
 		);
