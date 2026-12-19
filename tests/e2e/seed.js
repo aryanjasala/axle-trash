@@ -18,7 +18,9 @@ function reset() {
 		foreach ( get_users( array( 'role__not_in' => array( 'administrator' ) ) ) as $u ) { wp_delete_user( $u->ID ); }
 		$ids = $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_status = 'axle_trash'" );
 		foreach ( $ids as $id ) { wp_delete_post( (int) $id, true ); }
-		foreach ( array( 'wp_block', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_font_family', 'wp_font_face', 'axle_book', 'page', 'post', 'attachment' ) as $type ) {
+		remove_all_actions( 'pre_delete_term' );
+		foreach ( wp_get_nav_menus() as $m ) { wp_delete_nav_menu( $m->term_id ); }
+		foreach ( array( 'wp_block', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_font_family', 'wp_font_face', 'axle_book', 'page', 'post', 'attachment', 'nav_menu_item' ) as $type ) {
 			foreach ( get_posts( array( 'post_type' => $type, 'post_status' => 'any', 'numberposts' => 100, 'fields' => 'ids' ) ) as $id ) { wp_delete_post( (int) $id, true ); }
 		}
 		delete_option( 'axle_trash_settings' );
