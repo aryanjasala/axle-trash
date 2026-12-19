@@ -467,7 +467,7 @@ final class Page implements Service {
 
 		$this->notice();
 
-		echo '<p class="axle-intro">' . esc_html__( 'Things WordPress deletes for good wait here: templates, template parts, patterns, navigation menus and fonts from the Site Editor, classic menus, and users deleted with their content. Restore brings one back with its original ID.', 'axle-trash' ) . '</p>';
+		echo '<p class="axle-intro">' . esc_html__( 'Things WordPress deletes for good wait here: templates, template parts, patterns, navigation menus and fonts from the Site Editor, classic menus, media files (when you turn them on), and users deleted with their content. Restore brings one back with its original ID.', 'axle-trash' ) . '</p>';
 
 		$this->confirm();
 
@@ -595,6 +595,9 @@ final class Page implements Service {
 			'axle_trash_email_taken'      => __( 'The email address now belongs to someone else, so the account cannot come back.', 'axle-trash' ),
 			'axle_trash_parent_parked'    => $this->trash->message( 'parent_parked' ),
 			'axle_trash_user_data'        => __( 'This snapshot has no saved account, so it cannot be restored.', 'axle-trash' ),
+			'axle_trash_media_file_taken' => __( 'A newer file already uses the name of this file, so it cannot come back. Delete or rename the newer file first.', 'axle-trash' ),
+			'axle_trash_media_move'       => __( 'The files could not be moved back.', 'axle-trash' ),
+			'axle_trash_media_fs'         => __( 'WordPress is not allowed to write to the uploads folder, so the files could not be moved back.', 'axle-trash' ),
 			'axle_trash_menu_data'        => __( 'This snapshot has no saved menu, so it cannot be restored.', 'axle-trash' ),
 			'axle_trash_menu_id_taken'    => __( 'Something else has this menu ID now, so the menu cannot come back with it.', 'axle-trash' ),
 			'axle_trash_menu_name_taken'  => __( 'A menu with this name exists now. Rename or delete it first, then restore this one.', 'axle-trash' ),
@@ -678,6 +681,13 @@ final class Page implements Service {
 		) . '</p>';
 
 		foreach ( $posts as $post ) {
+			if ( 'attachment' === $post->post_type ) {
+				echo '<p>' . esc_html__( 'Deleting a media file removes its files from disk.', 'axle-trash' ) . '</p>';
+				break;
+			}
+		}
+
+		foreach ( $posts as $post ) {
 			if ( Status::MENU === $post->post_type ) {
 				echo '<p>' . esc_html__( 'Deleting a classic menu also deletes its items for good.', 'axle-trash' ) . '</p>';
 				break;
@@ -735,7 +745,7 @@ final class Page implements Service {
 			);
 		}
 
-		echo '</fieldset><p class="description">' . esc_html__( 'Anything you untick is deleted for good the way WordPress does it.', 'axle-trash' ) . '</p></td></tr>';
+		echo '</fieldset><p class="description">' . esc_html__( 'Anything you untick is deleted for good the way WordPress does it. Media files are off by default: their files stay on disk, in the uploads folder, until you restore them or the retention runs out.', 'axle-trash' ) . '</p></td></tr>';
 		echo '<tr><th scope="row"><label for="axle-trash-retention">' . esc_html__( 'Keep for', 'axle-trash' ) . '</label></th><td>';
 		printf( '<input type="number" id="axle-trash-retention" name="axle_trash_retention" min="1" max="3650" value="%d" class="small-text"> %s', (int) $saved['retention'], esc_html__( 'days', 'axle-trash' ) );
 		echo '<p class="description">' . esc_html__( 'A daily job deletes items older than this for good. Deleted users are kept for the same time.', 'axle-trash' ) . '</p></td></tr>';
