@@ -447,6 +447,6 @@ test.describe( 'Axle Trash', () => {
 		const { pattern, post } = seed.patternWithPost( 'NESTED' );
 		wpEval( `wp_update_post( array( 'ID' => ${ post }, 'post_content' => '<!-- wp:block {"lock":{"move":true},"ref":${ pattern }} /-->' ) );` );
 		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
-		expect( wp( 'axle-trash', 'list', '--format=csv', '--fields=id,used' ) ).toContain( 'Used in 1 post' );
+		expect( wp( 'axle-trash', 'list', '--format=csv' ) ).toContain( 'Used in 1 post' );
 	} );
 } );
