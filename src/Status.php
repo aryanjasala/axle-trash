@@ -27,6 +27,12 @@ final class Status implements Service {
 	/** The post type of a deleted user's snapshot (at most 20 characters). */
 	public const SNAPSHOT = 'axle_trash_user';
 
+	/** The post type of a deleted classic menu's snapshot (at most 20 characters). */
+	public const MENU = 'axle_trash_menu';
+
+	/** A menu snapshot's saved term, theme locations and item IDs, as JSON. */
+	public const META_MENU = '_axle_trash_menu';
+
 	/** The status the item had before it was parked. */
 	public const META_STATUS = '_axle_trash_status';
 
@@ -70,6 +76,23 @@ final class Status implements Service {
 				'exclude_from_search'       => true,
 				'show_in_admin_all_list'    => false,
 				'show_in_admin_status_list' => false,
+			)
+		);
+
+		register_post_type(
+			self::MENU,
+			array(
+				'label'               => __( 'Deleted menus', 'axle-trash' ),
+				'public'              => false,
+				'publicly_queryable'  => false,
+				'show_ui'             => false,
+				'show_in_rest'        => false,
+				'exclude_from_search' => true,
+				'rewrite'             => false,
+				'query_var'           => false,
+				'supports'            => array( 'title' ),
+				'can_export'          => false,
+				'delete_with_user'    => false,
 			)
 		);
 
