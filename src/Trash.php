@@ -150,6 +150,19 @@ final class Trash {
 
 		$status = (string) get_post_meta( $post->ID, Status::META_STATUS, true );
 
+		// Something core had sent to its own trash and then deleted for good comes back out of
+		// the trash: as the status core's trash remembers, never as `trash`, or core's daily
+		// job would delete it again at once.
+		if ( 'trash' === $status ) {
+			$status = (string) get_post_meta( $post->ID, '_wp_trash_meta_status', true );
+			delete_post_meta( $post->ID, '_wp_trash_meta_status' );
+			delete_post_meta( $post->ID, '_wp_trash_meta_time' );
+
+			if ( 'trash' === $status ) {
+				$status = '';
+			}
+		}
+
 		if ( '' === $status || Status::STATUS === $status || ! get_post_status_object( $status ) ) {
 			$status = 'attachment' === $post->post_type ? 'inherit' : 'publish';
 		}
