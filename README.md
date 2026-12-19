@@ -3,7 +3,7 @@
 <h1 align="center">Axle Trash</h1>
 
 <p align="center">
-  <a href="https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/aryanjasala/axle-trash/main/blueprint.json"><img src="https://img.shields.io/badge/Try%20in-WordPress%20Playground-3858e9?logo=wordpress&logoColor=white" alt="Try in WordPress Playground"></a>
+  <a href="https://try.axlewp.com/axle-trash"><img src="https://img.shields.io/badge/Try%20in-WordPress%20Playground-3858e9?logo=wordpress&logoColor=white" alt="Try in WordPress Playground"></a>
   <a href="https://github.com/aryanjasala/axle-trash/releases/latest"><img src="https://img.shields.io/github/v/release/aryanjasala/axle-trash?label=release&color=2271b1" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/WordPress-6.6%2B-3858e9?logo=wordpress&logoColor=white" alt="WordPress 6.6+">
   <img src="https://img.shields.io/badge/PHP-7.4%2B-777bb4?logo=php&logoColor=white" alt="PHP 7.4+">
@@ -33,14 +33,15 @@ WordPress has no trash for most of what the Site Editor deletes. Delete a templa
 
 ## Features
 
-- Templates, template parts, patterns (synced or not), navigation menus and font families with their faces are parked when the Site Editor deletes them. The editor shows "Moved to the Axle trash" with Undo
-- The original ID comes back. Every `ref` in your posts and templates works again after a restore, because the row never went away. A parked item is gone from the front end and from every query
-- Users deleted with their content: the account and everything core would have deleted for good (custom posts, attachments with their files) wait together. Restore brings the user back with the same ID, login, email and meta, and their content with them
+- **Site Editor items are parked, not deleted.** Templates, template parts, patterns (synced or not), navigation menus and font families with their faces. The editor shows "Moved to the Axle trash" with Undo
+- **Classic menus are parked too.** Delete a menu in Appearance > Menus and it waits with its items and theme locations. Restore brings it back with the same ID
+- **The original ID comes back.** Every `ref` in your posts and templates works again after a restore, because the row never went away. A parked item is gone from the front end and from every query
+- **Users deleted with their content.** The account and everything core would have deleted for good (custom posts, attachments with their files) wait together. Restore brings the user back with the same ID, login, email and meta, and their content with them
 - **Tools > Trash** with views for Site Editor, Fonts and Users, who deleted what and when, and what still uses it ("Used in 34 posts"). Restore, Delete permanently with a confirm step, bulk actions, Empty the trash
-- If a newer template took the same name, Restore offers to move the newer one to the trash
-- Each kind checks its own capability, per item. Nobody sees, counts or restores an item they could not have deleted
-- Items stay 30 days by default, then a daily job deletes them for good, font files included. Retention and kinds are settings
-- WP-CLI, a REST route for Undo, Site Health, privacy tools and hooks for every part. Deleting the plugin finishes the parked deletes, so nothing stays hidden
+- **Name clashes are handled.** If a newer template took the same name, Restore offers to move the newer one to the trash
+- **Only what you could have deleted.** Each kind checks its own capability, per item. Nobody sees, counts or restores an item they could not have deleted
+- **30 days by default**, then a daily job deletes for good, font files included. Retention and kinds are settings
+- **WP-CLI, REST, abilities, Site Health, privacy tools and hooks** for every part. Deleting the plugin finishes the parked deletes, so nothing stays hidden (tick "Keep the trash" to keep it instead)
 
 ## Install
 
@@ -53,7 +54,7 @@ Or with WP-CLI:
 wp plugin install https://github.com/aryanjasala/axle-trash/releases/latest/download/axle-trash.zip --activate
 ```
 
-Needs WordPress 6.6+ and PHP 7.4+. To try it first, the **Try in WordPress Playground** badge opens a throwaway WordPress in your browser with the plugin and some demo content.
+Needs WordPress 6.6+ and PHP 7.4+. To try it first, [try.axlewp.com/axle-trash](https://try.axlewp.com/axle-trash) opens a private WordPress in your browser with the latest release and some demo content. Nothing to install.
 
 ## Quick look
 
@@ -85,7 +86,7 @@ wp axle-trash restore 412
 
 | Doc | What it covers |
 | --- | --- |
-| [Reference](docs/REFERENCE.md) | What gets parked, the Trash screen, retention, hooks, WP-CLI, REST, privacy and data |
+| [Reference](docs/REFERENCE.md) | What gets parked, the Trash screen, retention, hooks, WP-CLI, REST, abilities, privacy and data |
 | [Development](docs/DEVELOPMENT.md) | Local setup, commands and tests |
 | [Contributing](docs/CONTRIBUTING.md) | Pull requests, required checks and PR titles |
 | [Releasing](docs/RELEASING.md) | How merged pull requests become releases |
@@ -112,10 +113,10 @@ src/
 ├── Retention.php        the daily purge
 ├── Editor.php           loads the Undo script
 ├── Privacy.php          policy text, exporter, eraser
+├── Abilities.php        list, restore, delete
 ├── Admin/Page.php       Tools > Trash
 ├── Admin/ItemsTable.php the list
 ├── Admin/Notices.php    Undo after Users > Delete
-├── Admin/Request.php    read-only view arguments
 ├── Cli/Command.php      wp axle-trash
 ├── Health/SiteHealth.php
 └── Rest/Controller.php  POST items/{id}/restore
@@ -140,12 +141,12 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-license-tracker/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle License Tracker](https://github.com/aryanjasala/axle-license-tracker) | See which premium plugins are licensed, which lapsed and stopped getting updates, and what renews when |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-review/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Review](https://github.com/aryanjasala/axle-review) | Share drafts through private links, collect outside feedback as block Notes, and know when an approval is out of date |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-runtime-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Runtime Doctor](https://github.com/aryanjasala/axle-runtime-doctor) | Check OPcache coverage, the object cache, PHP support and limits, cron and more, with the fix for your host |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-smoke-test/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Smoke Test](https://github.com/aryanjasala/axle-smoke-test) | Check key pages after every update or deploy, see what broke and roll it back |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Doctor](https://github.com/aryanjasala/block-doctor) | Scan the site for broken blocks and fix them in bulk, with undo. See which posts use each block before you switch a plugin off |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, merge a theme update into them, reset them, send them to Git, move them to another site or lock them |
 | <img src="https://raw.githubusercontent.com/aryanjasala/role-right-sizer/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Role Right-Sizer](https://github.com/aryanjasala/role-right-sizer) | Recommends the smallest role each user needs, from what they actually do |
 | <img src="https://raw.githubusercontent.com/aryanjasala/update-rehearsal/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Update Rehearsal](https://github.com/aryanjasala/update-rehearsal) | Try plugin, theme, core and PHP updates, a new plugin, or life without one, on a disposable copy of your site in WordPress Playground first |
-| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 
 ## License
 
