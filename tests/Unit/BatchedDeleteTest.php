@@ -138,4 +138,31 @@ final class BatchedDeleteTest extends TestCase {
 		$this->assertSame( 41, $first->get_data()['axle_trash']['id'] );
 		$this->assertSame( 42, $second->get_data()['axle_trash']['id'] );
 	}
+
+	public function test_a_delete_that_was_not_parked_gets_no_restore_link(): void {
+		Actions\expectDone( 'axle_trash_parked' )->once();
+		Functions\when( 'get_current_user_id' )->justReturn( 3 );
+		Functions\when( 'clean_post_cache' )->justReturn( null );
+		Functions\when( 'update_post_meta' )->justReturn( true );
+		Functions\when( 'doing_action' )->justReturn( false );
+		Functions\when( 'rest_url' )->alias( static fn ( $path ) => 'https://example.test/wp-json/' . $path );
+
+		$a = new \WP_Post( array( 'ID' => 41, 'post_type' => 'wp_block', 'post_status' => 'publish' ) );
+		Functions\when( 'get_post' )->justReturn( $a );
+
+		$interceptor = new Interceptor( new Trash(), new Users() );
+		$interceptor->pre_delete_post( null, $a, true );
+
+		$request = new class() extends \WP_REST_Request {
+			public function get_method() {
+				return 'DELETE';
+			}
+		};
+
+		$other = $interceptor->annotate_response( new \WP_REST_Response( array( 'deleted' => true, 'previous' => array( 'id' => 99 ) ) ), null, $request );
+		$own   = $interceptor->annotate_response( new \WP_REST_Response( array( 'deleted' => true, 'previous' => array( 'id' => 41 ) ) ), null, $request );
+
+		$this->assertArrayNotHasKey( 'axle_trash', $other->get_data() );
+		$this->assertSame( 41, $own->get_data()['axle_trash']['id'] );
+	}
 }

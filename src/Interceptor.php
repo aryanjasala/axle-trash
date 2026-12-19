@@ -249,8 +249,14 @@ final class Interceptor implements Service {
 		// matches this response, or the next one waiting.
 		$answered = isset( $data['previous']['id'] ) ? (int) $data['previous']['id'] : ( isset( $data['id'] ) && is_numeric( $data['id'] ) ? (int) $data['id'] : 0 );
 		$at       = array_search( $answered, $this->parked, true );
-		$at       = false === $at ? 0 : (int) $at;
-		$id       = (int) $this->parked[ $at ];
+
+		// A delete that was not parked has nothing to restore. Never hand it another item's link.
+		if ( false === $at && $answered > 0 ) {
+			return $result;
+		}
+
+		$at = false === $at ? 0 : (int) $at;
+		$id = (int) $this->parked[ $at ];
 
 		array_splice( $this->parked, $at, 1 );
 
