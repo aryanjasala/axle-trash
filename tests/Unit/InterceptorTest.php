@@ -109,6 +109,13 @@ final class InterceptorTest extends TestCase {
 		$this->assertNull( $this->interceptor->pre_delete_attachment( null, $this->post( 'attachment', 'inherit' ), true ) );
 	}
 
+	public function test_a_network_admin_user_delete_is_not_parked(): void {
+		Filters\expectApplied( 'axle_trash_park_user' )->never();
+		$this->interceptor->start_network_delete();
+		$this->interceptor->before_user_delete( 9, null, null );
+		$this->assertSame( array(), $GLOBALS['wpdb']->updates );
+	}
+
 	public function test_the_rest_response_names_what_to_restore(): void {
 		Actions\expectDone( 'axle_trash_parked' )->once();
 		$post = $this->post( 'wp_block', 'publish', 44 );
