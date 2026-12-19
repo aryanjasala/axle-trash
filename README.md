@@ -35,6 +35,7 @@ WordPress has no trash for most of what the Site Editor deletes. Delete a templa
 
 - **Site Editor items are parked, not deleted.** Templates, template parts, patterns (synced or not), navigation menus and font families with their faces. The editor shows "Moved to the Axle trash" with Undo
 - **Classic menus are parked too.** Delete a menu in Appearance > Menus and it waits with its items and theme locations. Restore brings it back with the same ID
+- **Media files can wait too.** Off by default. Tick it and a deleted file moves aside with all its sizes, and comes back to the same paths on restore
 - **The original ID comes back.** Every `ref` in your posts and templates works again after a restore, because the row never went away. A parked item is gone from the front end and from every query
 - **Users deleted with their content.** The account and everything core would have deleted for good (custom posts, attachments with their files) wait together. Restore brings the user back with the same ID, login, email and meta, and their content with them
 - **Tools > Trash** with views for Site Editor, Fonts and Users, who deleted what and when, and what still uses it ("Used in 34 posts"). Restore, Delete permanently with a confirm step, bulk actions, Empty the trash

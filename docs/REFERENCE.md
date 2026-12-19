@@ -11,6 +11,7 @@ WordPress deletes these for good, with no trash. Axle Trash catches the delete (
 | Pattern | `wp_block` | `delete_post` on that pattern |
 | Navigation menu | `wp_navigation` | `edit_theme_options` |
 | Font | `wp_font_family`, `wp_font_face` (a family's faces travel with it) | `edit_theme_options` |
+| Media file (off by default) | `attachment` | `delete_post` on that file, and `upload_files` |
 | Classic menu | a snapshot of the menu, its items, term meta, theme locations and the top-level pages setting | `edit_theme_options` |
 | User | an account snapshot, plus everything deleted with it | `delete_users` |
 
@@ -20,11 +21,13 @@ Deleting a user with "Delete all content" parks the account (the `wp_users` row 
 
 Deleting a classic menu in Appearance > Menus or the Customizer parks the menu with its items. Restore brings it back with the same term ID and the same items, and puts it back in its theme locations when nothing else took them. Removing one item from a menu is core's plain delete. Widgets are not parked.
 
+Media files are opt in, because their files take disk space while they wait. Tick Media file in the settings and a media file deleted for good keeps its row, and its original, every generated size and the image editor backups move to `uploads/axle-trash/<id>/`. Restore moves them back to the same paths, and is refused with the reason when a newer file took one of those names. Deleting for good, or the daily job, removes the held files. Files that live outside the uploads folder (a CDN or an offload plugin's bucket) are never touched. Files core had already sent to its own media trash are deleted as usual by core's own job.
+
 Not handled: network-level user deletion and site deletion on multisite. On multisite the trash works per site.
 
 ## The Trash screen
 
-Tools > Trash. Views: All, Site Editor, Fonts, Menus, Users, each with a count of what you may see. Each row shows what it is, who deleted it, when, and what still points at it ("Used in 34 posts" counts `wp:block` references in posts you can edit; "Not found in posts" means no post you can edit uses it, and theme template files are not scanned). A page of rows is read with one scan of your posts, and the list is read once per request, so the screen stays fast after a big clean-up. Restore, Delete permanently (with a confirm step), bulk actions and Empty the trash. When a newer template or part took the same name, Restore offers "Restore and move the current one to the trash".
+Tools > Trash. Views: All, Site Editor, Fonts, Menus, Media, Users, each with a count of what you may see. Each row shows what it is, who deleted it, when, and what still points at it ("Used in 34 posts" counts `wp:block` references in posts you can edit; "Not found in posts" means no post you can edit uses it, and theme template files are not scanned). A page of rows is read with one scan of your posts, and the list is read once per request, so the screen stays fast after a big clean-up. Restore, Delete permanently (with a confirm step), bulk actions and Empty the trash. When a newer template or part took the same name, Restore offers "Restore and move the current one to the trash".
 
 In the Site Editor and the block editor, a successful delete shows "Moved to the Axle trash" with Undo. After Users > Delete, the notice says "Moved to Tools > Trash" with an Undo link.
 
@@ -36,12 +39,13 @@ Items stay for 30 days. A daily job (`axle_trash_purge`) deletes older ones for 
 
 | Hook | Type | Arguments | Use |
 | --- | --- | --- | --- |
-| `axle_trash_kinds` | filter | `string[] $kinds` | Kinds that are kept: `template`, `template_part`, `pattern`, `navigation`, `font`, `menu`, `user` |
+| `axle_trash_kinds` | filter | `string[] $kinds` | Kinds that are kept: `template`, `template_part`, `pattern`, `navigation`, `font`, `menu`, `media`, `user` |
 | `axle_trash_retention_days` | filter | `int $days` | Days before the daily job deletes an item. Clamped to 1 to 3650 |
 | `axle_trash_capability` | filter | `string $cap, string $kind` | Capability for a kind. `delete_post` is checked against the item |
 | `axle_trash_can` | filter | `bool $allowed, WP_Post $post, string $kind, int $user_id` | Final say on whether a person may see and act on an item |
 | `axle_trash_park` | filter | `bool $park, WP_Post $post, string $kind` | Return false to let core delete one item for good |
 | `axle_trash_park_menu` | filter | `bool $park, WP_Term $term` | Return false to let one classic menu be deleted as before |
+| `axle_trash_media_files` | filter | `string[] $files, int $id` | Files, relative to the uploads folder, that move aside with a media file. Paths that leave the uploads folder are dropped |
 | `axle_trash_park_user` | filter | `bool $park, int $user_id` | Return false to let one user be deleted as before |
 | `axle_trash_user_meta_skip` | filter | `string[] $keys` | User meta left out of snapshots. Default `session_tokens` |
 | `axle_trash_settings_capability` | filter | `string $cap` | Who changes the settings. Default `manage_options` |
