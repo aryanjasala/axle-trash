@@ -228,7 +228,8 @@ final class Interceptor implements Service {
 	 * Ends the user deletion.
 	 */
 	public function after_user_delete(): void {
-		$this->deleting = null;
+		$this->deleting       = null;
+		$this->network_delete = false;
 	}
 
 	/**
