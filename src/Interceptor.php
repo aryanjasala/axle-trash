@@ -50,6 +50,13 @@ final class Interceptor implements Service {
 	private array $parked = array();
 
 	/**
+	 * Whether a Network Admin user delete is running. Those are not covered.
+	 *
+	 * @var bool
+	 */
+	private bool $network_delete = false;
+
+	/**
 	 * Sets up the interceptor.
 	 *
 	 * @param Trash $trash Parking.
@@ -66,6 +73,7 @@ final class Interceptor implements Service {
 	public function register(): void {
 		add_filter( 'pre_delete_post', array( $this, 'pre_delete_post' ), 10, 3 );
 		add_filter( 'pre_delete_attachment', array( $this, 'pre_delete_attachment' ), 10, 3 );
+		add_action( 'wpmu_delete_user', array( $this, 'start_network_delete' ), 5, 0 );
 		add_action( 'delete_user', array( $this, 'before_user_delete' ), 5, 3 );
 		add_action( 'deleted_user', array( $this, 'after_user_delete' ), 10, 1 );
 		add_action( 'trashed_post', array( $this, 'link_core_trash' ), 10, 1 );
@@ -150,6 +158,13 @@ final class Interceptor implements Service {
 	}
 
 	/**
+	 * Notes that a Network Admin delete started, so the user's content on other sites is not parked.
+	 */
+	public function start_network_delete(): void {
+		$this->network_delete = true;
+	}
+
+	/**
 	 * Saves the snapshot before core deletes the user and, when asked to, their content.
 	 *
 	 * @param mixed $user_id  The user's ID.
@@ -158,6 +173,11 @@ final class Interceptor implements Service {
 	 */
 	public function before_user_delete( $user_id, $reassign = null, $user = null ): void {
 		$this->deleting = null;
+
+		// Deletes from the Network Admin walk other sites, where a snapshot would be out of reach.
+		if ( $this->network_delete || ( function_exists( 'ms_is_switched' ) && ms_is_switched() ) ) {
+			return;
+		}
 
 		if ( ! Settings::keeps( Kinds::USER ) || $this->erasing() ) {
 			return;
