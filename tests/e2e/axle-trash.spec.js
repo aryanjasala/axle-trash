@@ -442,4 +442,47 @@ test.describe( 'Axle Trash', () => {
 			await expect( page.locator( '.notice, .updated, .error' ).filter( { hasText: /Axle|trash/i } ), url ).toHaveCount( 0 );
 		}
 	} );
+
+	test( 'a pattern used after a nested attribute still counts as in use', async ( { rest } ) => {
+		const { pattern, post } = seed.patternWithPost( 'NESTED' );
+		wpEval( `wp_update_post( array( 'ID' => ${ post }, 'post_content' => '<!-- wp:block {"lock":{"move":true},"ref":${ pattern }} /-->' ) );` );
+		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
+		expect( wp( 'axle-trash', 'list', '--format=csv' ) ).toContain( 'Used in 1 post' );
+	} );
+
+	test( 'a classic menu deleted from Appearance > Menus waits in the trash and comes back with its ID, items and location', async ( { rest } ) => {
+		const made = seed.json(
+			`$menu = wp_create_nav_menu( 'Footer links' );
+			$a = wp_update_nav_menu_item( $menu, 0, array( 'menu-item-title' => 'Home', 'menu-item-url' => home_url( '/' ), 'menu-item-status' => 'publish' ) );
+			$b = wp_update_nav_menu_item( $menu, 0, array( 'menu-item-title' => 'About', 'menu-item-url' => home_url( '/about/' ), 'menu-item-status' => 'publish', 'menu-item-parent-id' => $a ) );
+			update_term_meta( $menu, 'axle_probe', 'kept' );
+			return array( 'menu' => $menu, 'a' => $a, 'b' => $b );`
+		);
+
+		wpEval( `wp_delete_nav_menu( ${ made.menu } );` );
+
+		expect( seed.json( `return false === get_term( ${ made.menu }, 'nav_menu' ) || null === get_term( ${ made.menu }, 'nav_menu' ) || is_wp_error( get_term( ${ made.menu }, 'nav_menu' ) );` ) ).toBe( true );
+		expect( seed.status( made.a ) ).toBe( 'axle_trash' );
+		expect( seed.status( made.b ) ).toBe( 'axle_trash' );
+		expect( wp( 'axle-trash', 'list', '--kind=menu', '--format=count' ) ).toBe( '1' );
+
+		const snapshot = seed.json( `$p = get_posts( array( 'post_type' => 'axle_trash_menu', 'post_status' => 'axle_trash', 'numberposts' => 1, 'fields' => 'ids' ) ); return $p[0];` );
+		const restored = await rest( 'POST', `/axle-trash/v1/items/${ snapshot }/restore` );
+		expect( restored.status ).toBe( 200 );
+
+		expect( seed.json( `$m = wp_get_nav_menu_object( ${ made.menu } ); return $m ? array( (int) $m->term_id, $m->name, get_term_meta( ${ made.menu }, 'axle_probe', true ) ) : null;` ) ).toEqual( [ made.menu, 'Footer links', 'kept' ] );
+		expect( seed.status( made.a ) ).toBe( 'publish' );
+		expect( seed.json( `return wp_list_pluck( wp_get_nav_menu_items( ${ made.menu } ), 'ID' );` ) ).toEqual( [ made.a, made.b ] );
+	} );
+
+	test( 'removing one item from a menu is still core\'s plain delete', async () => {
+		const made = seed.json(
+			`$menu = wp_create_nav_menu( 'Keep going' );
+			$a = wp_update_nav_menu_item( $menu, 0, array( 'menu-item-title' => 'Home', 'menu-item-url' => home_url( '/' ), 'menu-item-status' => 'publish' ) );
+			return array( 'menu' => $menu, 'a' => $a );`
+		);
+		wpEval( `wp_delete_post( ${ made.a }, true );` );
+		expect( seed.status( made.a ) ).toBeNull();
+		expect( wp( 'axle-trash', 'list', '--kind=menu', '--format=count' ) ).toBe( '0' );
+	} );
 } );

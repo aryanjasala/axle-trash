@@ -139,6 +139,9 @@ final class AccessTest extends TestCase {
 
 	public function test_a_usage_count_only_counts_what_the_person_can_edit(): void {
 		Functions\when( 'get_posts' )->justReturn( range( 1, 300 ) );
+		Functions\when( 'wp_cache_get_last_changed' )->justReturn( '1' );
+		Functions\when( 'wp_cache_get' )->justReturn( false );
+		Functions\when( 'wp_cache_set' )->justReturn( true );
 		Functions\when( '_n' )->alias( static fn ( $one, $many, $n ) => 1 === $n ? $one : $many );
 		Functions\when( 'number_format_i18n' )->alias( static fn ( $n ) => (string) $n );
 
