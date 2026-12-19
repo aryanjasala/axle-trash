@@ -442,4 +442,14 @@ test.describe( 'Axle Trash', () => {
 			await expect( page.locator( '.notice, .updated, .error' ).filter( { hasText: /Axle|trash/i } ), url ).toHaveCount( 0 );
 		}
 	} );
+
+	test( 'a pattern that was in core trash comes back out of it, so the daily trash job leaves it alone', async ( { rest } ) => {
+		const { pattern } = seed.patternWithPost( 'CORE-TRASH' );
+		wpEval( `wp_trash_post( ${ pattern } );` );
+		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
+		expect( seed.status( pattern ) ).toBe( 'axle_trash' );
+		await rest( 'POST', `/axle-trash/v1/items/${ pattern }/restore` );
+		expect( seed.status( pattern ) ).toBe( 'publish' );
+		expect( parkedMeta( pattern, '_wp_trash_meta_time' ) ).toBe( '' );
+	} );
 } );
