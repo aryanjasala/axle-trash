@@ -90,32 +90,26 @@ final class MenusTest extends TestCase {
 	}
 
 	public function test_a_single_item_removed_from_a_menu_is_not_parked(): void {
-		Functions\expect( 'wp_get_object_terms' )->never();
-
-		$this->assertFalse( $this->menus->park_item( $this->item() ) );
-	}
-
-	public function test_asking_for_other_taxonomies_or_many_menus_is_not_a_menu_delete(): void {
-		Functions\when( 'has_filter' )->justReturn( false );
 		$this->options['axle_trash_settings'] = array( 'kinds' => array( 'menu' ), 'retention' => 30 );
 		Functions\expect( 'wp_get_object_terms' )->never();
 
-		$this->menus->mark( array( 71 ), array( 9 ), array( 'category' ) );
-		$this->assertFalse( $this->menus->park_item( $this->item() ) );
+		$this->assertFalse( $this->menus->park_item( $this->item(), true ) );
+	}
 
-		$this->menus->mark( array( 71 ), array( 9, 10 ), array( 'nav_menu' ) );
+	public function test_an_item_in_two_menus_is_not_a_menu_delete(): void {
+		$this->options['axle_trash_settings'] = array( 'kinds' => array( 'menu' ), 'retention' => 30 );
+		Functions\when( 'wp_get_object_terms' )->justReturn( array( 9, 10 ) );
+
 		$this->assertFalse( $this->menus->park_item( $this->item() ) );
 	}
 
-	public function test_an_item_of_the_menu_being_deleted_is_parked_with_a_snapshot(): void {
+	public function test_an_item_deleted_with_its_menu_is_parked_with_a_snapshot(): void {
 		$this->options['axle_trash_settings'] = array( 'kinds' => array( 'menu' ), 'retention' => 30 );
 		Functions\when( 'wp_get_object_terms' )->justReturn( array( 9 ) );
 		Functions\when( 'get_term' )->justReturn( $this->term() );
 		Functions\when( 'wp_get_theme' )->justReturn( null );
 		Actions\expectDone( 'axle_trash_menu_parked' )->once();
 		Actions\expectDone( 'axle_trash_parked' )->twice();
-
-		$this->menus->mark( array( 71, 72 ), array( 9 ), array( 'nav_menu' ) );
 
 		$this->assertTrue( $this->menus->park_item( $this->item( 71 ) ) );
 		$this->assertTrue( $this->menus->park_item( $this->item( 72 ) ) );
@@ -136,8 +130,6 @@ final class MenusTest extends TestCase {
 		Functions\when( 'get_term' )->justReturn( $this->term() );
 		Filters\expectApplied( 'axle_trash_park_menu' )->once()->andReturn( false );
 
-		$this->menus->mark( array( 71 ), array( 9 ), array( 'nav_menu' ) );
-
 		$this->assertFalse( $this->menus->park_item( $this->item() ) );
 	}
 
@@ -150,13 +142,9 @@ final class MenusTest extends TestCase {
 		Actions\expectDone( 'axle_trash_parked' )->once();
 
 		$interceptor = new Interceptor( new Trash(), new Users() );
-		$menus       = new \ReflectionProperty( Interceptor::class, 'menus' );
-		$menus->setAccessible( true );
-		$menus->getValue( $interceptor )->mark( array( 71 ), array( 9 ), array( 'nav_menu' ) );
+		$post        = $this->item();
 
-		$post = $this->item();
-
-		$this->assertSame( $post, $interceptor->pre_delete_post( null, $post, true ) );
+		$this->assertSame( $post, $interceptor->pre_delete_post( null, $post, false ) );
 		$this->assertSame( 'axle_trash', $GLOBALS['wpdb']->updates[0][0]['post_status'] );
 	}
 

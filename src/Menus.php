@@ -13,19 +13,13 @@ defined( 'ABSPATH' ) || exit;
  * Saves a classic menu (its term, term meta, theme locations and item IDs) when it is deleted,
  * parks its items with their meta, and puts the menu back with the same term ID.
  *
- * `wp_delete_nav_menu()` has no hook before it starts. It asks `get_objects_in_term()` for the
- * items, deletes each with `wp_delete_post()`, then deletes the term. The first of those
- * calls marks the menu as being deleted, the first item delete makes the snapshot and parks
- * the item, and `pre_delete_term` covers a menu with no items and any path that skips the items.
+ * `wp_delete_nav_menu()` has no hook before it starts. It deletes each item with `wp_delete_post()`
+ * and no `$force_delete`, then deletes the term. Every place that removes one item from a menu
+ * passes `$force_delete = true`, so an item deleted without it belongs to a menu delete: the first
+ * one makes the snapshot of the whole menu and parks the item. `pre_delete_term` covers a menu with
+ * no items and any path that skips the items.
  */
 final class Menus {
-
-	/**
-	 * The menu whose delete has started, or zero.
-	 *
-	 * @var int
-	 */
-	private int $pending = 0;
 
 	/**
 	 * Snapshots made in this request, by menu term ID.
@@ -33,13 +27,6 @@ final class Menus {
 	 * @var array<int, int>
 	 */
 	private array $snapshots = array();
-
-	/**
-	 * Set while the plugin asks for a menu's items, so that question is not mistaken for a delete.
-	 *
-	 * @var bool
-	 */
-	private bool $busy = false;
 
 	/**
 	 * Parking.
@@ -58,45 +45,25 @@ final class Menus {
 	}
 
 	/**
-	 * Marks a menu as being deleted. Core asks for a menu's items first, with one menu and the
-	 * `nav_menu` taxonomy.
-	 *
-	 * @param mixed $object_ids IDs of the objects in the term. Returned unchanged.
-	 * @param mixed $term_ids   The term IDs asked about.
-	 * @param mixed $taxonomies The taxonomies asked about.
-	 * @return mixed
-	 */
-	public function mark( $object_ids, $term_ids = array(), $taxonomies = array() ) {
-		if ( $this->busy ) {
-			return $object_ids;
-		}
-
-		$terms = array_values( array_filter( array_map( 'intval', (array) $term_ids ) ) );
-		$names = array_map( 'strval', (array) $taxonomies );
-
-		$this->pending = array( 'nav_menu' ) === $names && 1 === count( $terms ) && Settings::keeps( Kinds::MENU ) ? $terms[0] : 0;
-
-		return $object_ids;
-	}
-
-	/**
 	 * Parks a menu item that core is deleting together with its menu.
 	 *
-	 * @param \WP_Post $post The menu item.
+	 * @param \WP_Post $post         The menu item.
+	 * @param bool     $force_delete The `$force_delete` argument of the delete. Core's menu delete
+	 *                               leaves it off. Removing one item from a menu sets it.
 	 * @return bool True when the item is parked, so core must stop.
 	 */
-	public function park_item( \WP_Post $post ): bool {
-		if ( $this->pending <= 0 || ! in_array( $post->post_status, array( 'publish', 'draft', 'private' ), true ) ) {
+	public function park_item( \WP_Post $post, bool $force_delete = false ): bool {
+		if ( $force_delete || ! Settings::keeps( Kinds::MENU ) || ! in_array( $post->post_status, array( 'publish', 'draft', 'private' ), true ) ) {
 			return false;
 		}
 
 		$menus = wp_get_object_terms( $post->ID, 'nav_menu', array( 'fields' => 'ids' ) );
 
-		if ( ! is_array( $menus ) || ! in_array( $this->pending, array_map( 'intval', $menus ), true ) ) {
+		if ( ! is_array( $menus ) || 1 !== count( $menus ) ) {
 			return false;
 		}
 
-		$snapshot = $this->snapshot( $this->pending );
+		$snapshot = $this->snapshot( (int) $menus[0] );
 
 		return $snapshot > 0 && $this->trash->park( $post, $snapshot );
 	}
@@ -126,13 +93,6 @@ final class Menus {
 				$this->trash->park( $item, $snapshot );
 			}
 		}
-	}
-
-	/**
-	 * Ends the menu delete.
-	 */
-	public function done(): void {
-		$this->pending = 0;
 	}
 
 	/**
@@ -240,9 +200,7 @@ final class Menus {
 	 * @return int[]
 	 */
 	private function items_of( int $term_id ): array {
-		$this->busy = true;
-		$ids        = get_objects_in_term( $term_id, 'nav_menu' );
-		$this->busy = false;
+		$ids = get_objects_in_term( $term_id, 'nav_menu' );
 
 		return is_array( $ids ) ? array_values( array_map( 'intval', $ids ) ) : array();
 	}
