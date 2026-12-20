@@ -458,6 +458,13 @@ test.describe( 'Axle Trash', () => {
 		}
 	} );
 
+	test( 'a pattern used after a nested attribute still counts as in use', async ( { rest } ) => {
+		const { pattern, post } = seed.patternWithPost( 'NESTED' );
+		wpEval( `wp_update_post( array( 'ID' => ${ post }, 'post_content' => '<!-- wp:block {"lock":{"move":true},"ref":${ pattern }} /-->' ) );` );
+		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
+		expect( wp( 'axle-trash', 'list', '--format=csv' ) ).toContain( 'Used in 1 post' );
+	} );
+
 	test( 'the Trash screen lists a second page of items', async ( { page } ) => {
 		wpEval( 'for ( $i = 0; $i < 23; $i++ ) { $id = wp_insert_post( array( "post_type" => "wp_navigation", "post_status" => "publish", "post_title" => "Menu " . $i ) ); wp_delete_post( $id, true ); }' );
 		await page.goto( '/wp-admin/tools.php?page=axle-trash' );

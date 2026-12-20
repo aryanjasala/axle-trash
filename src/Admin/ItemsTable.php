@@ -40,6 +40,13 @@ final class ItemsTable extends \WP_List_Table {
 	private Usage $usage;
 
 	/**
+	 * What still uses each row, by post ID, worked out once for the page.
+	 *
+	 * @var array<int, string>
+	 */
+	private array $used = array();
+
+	/**
 	 * Sets up the table.
 	 */
 	public function __construct() {
@@ -80,6 +87,7 @@ final class ItemsTable extends \WP_List_Table {
 
 		$this->_column_headers = array( $this->get_columns(), array(), array(), 'title' );
 		$this->items           = $page['posts'];
+		$this->used            = $this->usage->describe_many( $this->items );
 	}
 
 	/**
@@ -240,9 +248,9 @@ final class ItemsTable extends \WP_List_Table {
 	 * @return string
 	 */
 	protected function column_used( $item ): string {
-		$text = $this->usage->describe( $item );
+		$text = $this->used[ (int) $item->ID ] ?? '';
 
-		return '' === $text ? '<span class="axle-muted">' . esc_html__( 'Not in use', 'axle-trash' ) . '</span>' : esc_html( $text );
+		return '' === $text ? '<span class="axle-muted">' . esc_html__( 'Not found in posts', 'axle-trash' ) . '</span>' : esc_html( $text );
 	}
 
 	/**
