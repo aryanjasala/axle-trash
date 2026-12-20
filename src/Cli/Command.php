@@ -168,8 +168,16 @@ final class Command {
 	public function delete( array $args, array $assoc_args ): void {
 		\WP_CLI::confirm( sprintf( 'Delete %d item(s) for good? This cannot be undone.', count( $args ) ), $assoc_args );
 
+		$failed = 0;
+
 		foreach ( $args as $arg ) {
-			$this->purge_all( absint( $arg ) );
+			if ( ! $this->purge_all( absint( $arg ) ) ) {
+				++$failed;
+			}
+		}
+
+		if ( $failed > 0 ) {
+			\WP_CLI::error( sprintf( '%d of %d could not be deleted.', $failed, count( $args ) ) );
 		}
 
 		\WP_CLI::success( 'Deleted.' );
@@ -201,14 +209,23 @@ final class Command {
 
 		\WP_CLI::confirm( 'Delete what is in the trash for good? This cannot be undone.', $assoc_args );
 
+		$skip = array();
+
 		do {
-			$ids = Items::expired( $before, 100 );
+			$ids  = array_values( array_diff( Items::expired( $before, 100 ), $skip ) );
+			$gone = 0;
 
 			foreach ( $ids as $id ) {
-				$this->purge_all( (int) $id );
-				++$count;
+				if ( $this->purge_all( (int) $id ) ) {
+					++$count;
+					++$gone;
+				} else {
+					// Something vetoed the delete. Leave it and carry on with the rest.
+					$skip[] = (int) $id;
+					\WP_CLI::warning( sprintf( '%d could not be deleted and was left in the trash.', $id ) );
+				}
 			}
-		} while ( array() !== $ids );
+		} while ( $gone > 0 );
 
 		\WP_CLI::success( sprintf( 'Deleted %d item(s).', $count ) );
 	}
@@ -217,17 +234,34 @@ final class Command {
 	 * Deletes one item and all the content parked with it.
 	 *
 	 * @param int $id The parked post ID.
+	 * @return bool True when the item is gone. False when it was not in the trash or something vetoed the delete.
 	 */
-	private function purge_all( int $id ): void {
+	private function purge_all( int $id ): bool {
 		$post = get_post( $id );
 
 		if ( ! $post instanceof \WP_Post || Status::STATUS !== $post->post_status ) {
 			\WP_CLI::warning( sprintf( '%d is not in the trash.', $id ) );
-			return;
+			return false;
 		}
 
 		do {
+			$head = $this->trash->batch_members( $id, 1 );
+			$head = isset( $head[0] ) ? $head[0]->ID : 0;
 			$left = $this->trash->purge( $id );
-		} while ( is_int( $left ) && $left > 0 );
+
+			if ( ! is_int( $left ) ) {
+				return false;
+			}
+
+			$after = $this->trash->batch_members( $id, 1 );
+
+			// The same piece of content first in line after a pass means a plugin vetoed its delete.
+			// Stop instead of looping for ever.
+			if ( $left > 0 && isset( $after[0] ) && $after[0]->ID === $head ) {
+				return false;
+			}
+		} while ( $left > 0 );
+
+		return Status::STATUS !== get_post_status( $id );
 	}
 }
