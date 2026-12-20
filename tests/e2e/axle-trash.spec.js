@@ -457,4 +457,12 @@ test.describe( 'Axle Trash', () => {
 			await expect( page.locator( '.notice, .updated, .error' ).filter( { hasText: /Axle|trash/i } ), url ).toHaveCount( 0 );
 		}
 	} );
+
+	test( 'the Trash screen lists a second page of items', async ( { page } ) => {
+		wpEval( 'for ( $i = 0; $i < 23; $i++ ) { $id = wp_insert_post( array( "post_type" => "wp_navigation", "post_status" => "publish", "post_title" => "Menu " . $i ) ); wp_delete_post( $id, true ); }' );
+		await page.goto( '/wp-admin/tools.php?page=axle-trash' );
+		await expect( page.locator( '#the-list tr' ) ).toHaveCount( 20 );
+		await page.goto( '/wp-admin/tools.php?page=axle-trash&paged=2' );
+		await expect( page.locator( '#the-list tr' ) ).toHaveCount( 3 );
+	} );
 } );
