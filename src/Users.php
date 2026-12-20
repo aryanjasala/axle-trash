@@ -18,6 +18,19 @@ final class Users {
 	/** The transient that holds, per signed-in user, the accounts they just restored. */
 	public const RESET_PENDING = 'axle_trash_reset_';
 
+	/** The transient that holds, per signed-in user, content they just got back for a restored account. */
+	public const RETURNED_PENDING = 'axle_trash_returned_';
+
+	/** The most post IDs one snapshot records for "Attribute all content to". Filterable. */
+	private const MOVED_LIMIT = 200000;
+
+	/**
+	 * Content handed back in this request, by user ID: how many posts and how many were left where they are.
+	 *
+	 * @var array<int, array{moved: int, skipped: int}>
+	 */
+	private static array $returned = array();
+
 	/**
 	 * The `wp_users` columns a snapshot may hold and a restore may write.
 	 * `user_pass` and `user_activation_key` are not here: they are never kept.
@@ -106,6 +119,10 @@ final class Users {
 		update_post_meta( $id, Status::META_BY, get_current_user_id() );
 		update_post_meta( $id, Status::META_AT, time() );
 
+		if ( null !== $reassign ) {
+			$this->record_moved( $id, (int) $user->ID );
+		}
+
 		return $id;
 	}
 
@@ -113,7 +130,7 @@ final class Users {
 	 * What a snapshot remembers, for the list and the confirm step.
 	 *
 	 * @param int $snapshot_id Snapshot post ID.
-	 * @return array{login: string, email: string, name: string, roles: string[], reassign: int|null, id: int}
+	 * @return array{login: string, email: string, name: string, roles: string[], reassign: int|null, id: int, moved: int}
 	 */
 	public function summary( int $snapshot_id ): array {
 		$data = $this->data( $snapshot_id );
@@ -126,6 +143,7 @@ final class Users {
 			'name'     => isset( $row['display_name'] ) ? (string) $row['display_name'] : '',
 			'roles'    => isset( $data['roles'] ) && is_array( $data['roles'] ) ? array_map( 'strval', $data['roles'] ) : array(),
 			'reassign' => isset( $data['reassign'] ) ? (int) $data['reassign'] : null,
+			'moved'    => (int) get_post_meta( $snapshot_id, Status::META_MOVED_N, true ),
 		);
 	}
 
@@ -220,12 +238,183 @@ final class Users {
 			}
 		}
 
+		$this->return_moved( $snapshot_id, $user_id, $data );
+
 		wp_delete_post( $snapshot_id, true );
 
 		/** This action is documented in src/Trash.php. For a user, the ID is the user's and the post is null. */
 		do_action( 'axle_trash_restored', $user_id, Kinds::USER, null, false );
 
 		return true;
+	}
+
+	/**
+	 * Writes down which posts core is about to hand to someone else ("Attribute all content to"),
+	 * in batches, so a user with 50,000 posts is recorded without holding them all in memory.
+	 *
+	 * @param int $snapshot_id Snapshot post ID.
+	 * @param int $user_id     The user being deleted.
+	 */
+	private function record_moved( int $snapshot_id, int $user_id ): void {
+		global $wpdb;
+
+		/**
+		 * Filters how many post IDs a snapshot records when a user's content is given to someone else.
+		 * Content beyond the limit is not handed back on restore. Zero turns the record off.
+		 *
+		 * @param int $limit   Default 200000. Clamped to 0 to 1000000.
+		 * @param int $user_id The user being deleted.
+		 */
+		$limit = max( 0, min( 1000000, (int) apply_filters( 'axle_trash_moved_limit', self::MOVED_LIMIT, $user_id ) ) );
+		$total = 0;
+		$last  = 0;
+
+		while ( $total < $limit ) {
+			$ids = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads one user's post IDs in pages, before core hands them over.
+				$wpdb->prepare(
+					"SELECT ID FROM {$wpdb->posts} WHERE post_author = %d AND ID > %d AND post_type <> %s ORDER BY ID ASC LIMIT %d",
+					$user_id,
+					$last,
+					Status::SNAPSHOT,
+					min( 1000, $limit - $total )
+				)
+			);
+
+			if ( ! is_array( $ids ) || array() === $ids ) {
+				break;
+			}
+
+			add_post_meta( $snapshot_id, Status::META_MOVED, implode( ',', array_map( 'intval', $ids ) ) );
+
+			$total += count( $ids );
+			$last   = (int) end( $ids );
+		}
+
+		update_post_meta( $snapshot_id, Status::META_MOVED_N, $total );
+	}
+
+	/**
+	 * Hands back the posts that "Attribute all content to" moved, and only those still owned by the
+	 * person they went to and not edited since the delete. Anything else stays where it is.
+	 *
+	 * @param int                  $snapshot_id Snapshot post ID.
+	 * @param int                  $user_id     The restored user.
+	 * @param array<string, mixed> $data        The decoded snapshot.
+	 */
+	private function return_moved( int $snapshot_id, int $user_id, array $data ): void {
+		global $wpdb;
+
+		$target = isset( $data['reassign'] ) ? (int) $data['reassign'] : 0;
+		$chunks = get_post_meta( $snapshot_id, Status::META_MOVED, false );
+
+		if ( $target <= 0 || $target === $user_id || ! is_array( $chunks ) || array() === $chunks ) {
+			return;
+		}
+
+		/**
+		 * Filters whether restoring an account hands back the content that was given to someone else.
+		 *
+		 * @param bool $return      Default true.
+		 * @param int  $snapshot_id The snapshot's post ID.
+		 * @param int  $user_id     The restored user.
+		 */
+		if ( ! apply_filters( 'axle_trash_return_content', true, $snapshot_id, $user_id ) ) {
+			return;
+		}
+
+		$since = gmdate( 'Y-m-d H:i:s', Items::parked_at( $snapshot_id ) );
+		$moved = 0;
+		$total = 0;
+
+		foreach ( $chunks as $chunk ) {
+			$ids = array_values( array_filter( array_map( 'intval', explode( ',', (string) $chunk ) ) ) );
+
+			foreach ( array_chunk( $ids, 500 ) as $part ) {
+				$in     = implode( ', ', array_fill( 0, count( $part ), '%d' ) );
+				$args   = array_merge( array( $user_id ), $part, array( $target, $since ) );
+				$total += count( $part );
+
+				// The only interpolation is a list of placeholders, one per post ID.
+				// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders -- A bounded update of IDs this plugin recorded.
+				$done = $wpdb->query(
+					$wpdb->prepare(
+						"UPDATE {$wpdb->posts} SET post_author = %d WHERE ID IN ( {$in} ) AND post_author = %d AND post_modified_gmt <= %s",
+						$args
+					)
+				);
+				// phpcs:enable
+
+				$moved += is_int( $done ) ? $done : 0;
+
+				foreach ( $part as $post_id ) {
+					clean_post_cache( $post_id );
+				}
+			}
+		}
+
+		$skipped = max( 0, $total - $moved );
+
+		self::$returned[ $user_id ] = array(
+			'moved'   => $moved,
+			'skipped' => $skipped,
+		);
+
+		/**
+		 * Fires after a restored account got its content back from "Attribute all content to".
+		 *
+		 * @param int $user_id The restored user.
+		 * @param int $moved   How many posts went back.
+		 * @param int $skipped How many were left where they are: edited since, or no longer owned by the person they went to.
+		 */
+		do_action( 'axle_trash_content_returned', $user_id, $moved, $skipped );
+	}
+
+	/**
+	 * What came back for an account restored in this request.
+	 *
+	 * @param int $user_id The user's ID.
+	 * @return array{moved: int, skipped: int}|null Null when no content was handed back.
+	 */
+	public static function returned( int $user_id ): ?array {
+		return self::$returned[ $user_id ] ?? null;
+	}
+
+	/**
+	 * Remembers content that came back, so the page after the redirect can say so once.
+	 *
+	 * @param int $user_id The restored user's ID.
+	 */
+	public function queue_returned_notice( int $user_id ): void {
+		$uid    = get_current_user_id();
+		$result = self::returned( $user_id );
+
+		if ( $uid <= 0 || null === $result ) {
+			return;
+		}
+
+		$list             = get_transient( self::RETURNED_PENDING . $uid );
+		$list             = is_array( $list ) ? $list : array();
+		$list[ $user_id ] = $result;
+
+		set_transient( self::RETURNED_PENDING . $uid, $list, 10 * MINUTE_IN_SECONDS );
+	}
+
+	/**
+	 * The content that just came back for the current person's restores, once.
+	 *
+	 * @return array<int, array{moved: int, skipped: int}> User ID => counts.
+	 */
+	public function take_returned_notices(): array {
+		$uid = get_current_user_id();
+
+		if ( $uid <= 0 ) {
+			return array();
+		}
+
+		$list = get_transient( self::RETURNED_PENDING . $uid );
+		delete_transient( self::RETURNED_PENDING . $uid );
+
+		return is_array( $list ) ? $list : array();
 	}
 
 	/**

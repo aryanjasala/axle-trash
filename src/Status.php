@@ -42,6 +42,12 @@ final class Status implements Service {
 	/** The ID of the snapshot or font family this item travels with. */
 	public const META_BATCH = '_axle_trash_batch';
 
+	/** Post IDs a deleted user's content was handed to someone else: one row per 1000, comma separated. */
+	public const META_MOVED = '_axle_trash_moved';
+
+	/** How many post IDs were recorded in `META_MOVED`. */
+	public const META_MOVED_N = '_axle_trash_moved_n';
+
 	/** A snapshot's account email, lower case, so the privacy tools can find it. */
 	public const META_EMAIL = '_axle_trash_email';
 
