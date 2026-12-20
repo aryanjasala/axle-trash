@@ -239,7 +239,9 @@ final class Page implements Service {
 			return;
 		}
 
-		$reset  = ( new Users() )->needs_reset( Status::SNAPSHOT === $post->post_type ? $id : 0 );
+		$users  = new Users();
+		$reset  = $users->needs_reset( Status::SNAPSHOT === $post->post_type ? $id : 0 );
+		$owner  = Status::SNAPSHOT === $post->post_type ? $users->summary( $id )['id'] : 0;
 		$result = $this->trash->restore( $id, $replace );
 
 		if ( is_wp_error( $result ) && 'axle_trash_conflict' === $result->get_error_code() ) {
@@ -257,6 +259,7 @@ final class Page implements Service {
 
 		if ( ! is_wp_error( $result ) ) {
 			$this->remember_reset( $reset );
+			$users->queue_returned_notice( $owner );
 		}
 
 		$this->finish( is_wp_error( $result ) ? 'failed' : 'restored', array( 1 ), is_wp_error( $result ) ? $result : null );
@@ -324,10 +327,13 @@ final class Page implements Service {
 
 		foreach ( $ids as $id ) {
 			$post  = $this->item( $id );
-			$reset = null !== $post && Status::SNAPSHOT === $post->post_type ? ( new Users() )->needs_reset( $id ) : 0;
+			$users = new Users();
+			$reset = null !== $post && Status::SNAPSHOT === $post->post_type ? $users->needs_reset( $id ) : 0;
+			$owner = null !== $post && Status::SNAPSHOT === $post->post_type ? $users->summary( $id )['id'] : 0;
 
 			if ( null !== $post && true === $this->trash->restore( $id ) ) {
 				$this->remember_reset( $reset );
+				$users->queue_returned_notice( $owner );
 				++$done;
 			} else {
 				++$skipped;
@@ -539,6 +545,7 @@ final class Page implements Service {
 
 		if ( 'restored' === $done ) {
 			$this->reset_notices();
+			$this->returned_notices();
 		}
 
 		if ( '' === $text ) {
@@ -554,6 +561,37 @@ final class Page implements Service {
 		$text = (string) apply_filters( 'axle_trash_notice', $text, $done );
 
 		printf( '<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>', esc_attr( $type ), esc_html( $text ) );
+	}
+
+	/**
+	 * After an account came back with the content that "Attribute all content to" had given away:
+	 * says how much went back and how much stayed. Shown once, right after the restore.
+	 */
+	private function returned_notices(): void {
+		foreach ( ( new Users() )->take_returned_notices() as $user_id => $result ) {
+			$user = get_userdata( (int) $user_id );
+
+			if ( ! $user instanceof \WP_User || ! current_user_can( 'edit_user', (int) $user_id ) ) {
+				continue;
+			}
+
+			$text = sprintf(
+				/* translators: 1: number of items, 2: a person's name. */
+				_n( '%1$s item was handed back to %2$s.', '%1$s items were handed back to %2$s.', (int) $result['moved'], 'axle-trash' ),
+				number_format_i18n( (int) $result['moved'] ),
+				$user->display_name
+			);
+
+			if ( (int) $result['skipped'] > 0 ) {
+				$text .= ' ' . sprintf(
+					/* translators: %s: number of items. */
+					_n( '%s item stayed where it is, because it was edited or moved since.', '%s items stayed where they are, because they were edited or moved since.', (int) $result['skipped'], 'axle-trash' ),
+					number_format_i18n( (int) $result['skipped'] )
+				);
+			}
+
+			printf( '<div class="notice notice-info is-dismissible"><p>%s</p></div>', esc_html( $text ) );
+		}
 	}
 
 	/**

@@ -95,7 +95,15 @@ final class Usage {
 				/* translators: %s: theme location keys, separated by commas. */
 				return array() === $locations ? '' : sprintf( __( 'Was shown in: %s', 'axle-trash' ), implode( ', ', $locations ) );
 			case Status::SNAPSHOT:
-				$count = ( new Users() )->content_count( $post->ID );
+				$users = new Users();
+				$moved = $users->summary( $post->ID )['moved'];
+
+				if ( $moved > 0 ) {
+					/* translators: %s: a number of items. */
+					return $this->phrase( array( $moved, false ), __( '%s item was given to someone else and can go back', 'axle-trash' ), __( '%s items were given to someone else and can go back', 'axle-trash' ) );
+				}
+
+				$count = $users->content_count( $post->ID );
 				/* translators: %s: a number of items. */
 				return $this->phrase( array( $count, false ), __( 'Authored %s item', 'axle-trash' ), __( 'Authored %s items', 'axle-trash' ) );
 			default:

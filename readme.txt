@@ -46,7 +46,7 @@ Items stay for 30 days, then a daily job deletes them for good (font files and u
 * A restored user comes back with the same ID, login and email. If the login or email now belongs to someone else, the restore is refused and says why.
 * The password is not kept. A restored user gets a new random password, and you see a notice with a "Send a password reset link" button. Nothing is emailed until you press it.
 * You can only restore a user if you are allowed to add users and to give their role.
-* "Attribute all content to" is not touched: the account is kept, the content stays where it went.
+* "Attribute all content to" is covered too: restoring the account hands back the posts that moved, unless they were edited or changed owner since.
 * Multisite: the trash works per site. Deleting a user from the Network Admin, and deleting a whole site, are not covered. Nothing shows in Network Admin.
 * Deactivating the plugin leaves everything parked. Deleting the plugin finishes the parked deletes and removes its data.
 * A deleted account's profile is kept for the retention period. See Privacy below.
