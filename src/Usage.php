@@ -107,8 +107,11 @@ final class Usage {
 	private function visible_count( array $hit ): array {
 		$count = 0;
 
+		// WP-CLI runs with no signed-in person and lists everything, so it sees every post.
+		$cli = defined( 'WP_CLI' ) && WP_CLI && 0 === get_current_user_id();
+
 		foreach ( $hit['ids'] ?? array() as $post_id ) {
-			if ( current_user_can( 'edit_post', (int) $post_id ) ) {
+			if ( $cli || current_user_can( 'edit_post', (int) $post_id ) ) {
 				++$count;
 
 				if ( $count >= self::LIMIT ) {
