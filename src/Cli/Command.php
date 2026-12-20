@@ -123,6 +123,7 @@ final class Command {
 		foreach ( $args as $arg ) {
 			$id    = absint( $arg );
 			$reset = ( new Users() )->needs_reset( $id );
+			$owner = ( new Users() )->summary( $id )['id'];
 
 			$result = $this->trash->restore( $id, (bool) $replace );
 
@@ -133,6 +134,12 @@ final class Command {
 			}
 
 			\WP_CLI::log( sprintf( 'Restored %d.', $id ) );
+
+			$returned = Users::returned( $owner );
+
+			if ( null !== $returned ) {
+				\WP_CLI::log( sprintf( 'Handed back %1$d item(s). %2$d stayed where they are.', $returned['moved'], $returned['skipped'] ) );
+			}
 
 			if ( $reset > 0 ) {
 				// The old password hash was never kept. Nothing is emailed from here.

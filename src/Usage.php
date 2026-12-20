@@ -42,7 +42,15 @@ final class Usage {
 				/* translators: %s: a number of pages. */
 				return $this->phrase( $count, __( 'Used by %s page', 'axle-trash' ), __( 'Used by %s pages', 'axle-trash' ) );
 			case Status::SNAPSHOT:
-				$count = ( new Users() )->content_count( $post->ID );
+				$users = new Users();
+				$moved = $users->summary( $post->ID )['moved'];
+
+				if ( $moved > 0 ) {
+					/* translators: %s: a number of items. */
+					return $this->phrase( array( $moved, false ), __( '%s item was given to someone else and can go back', 'axle-trash' ), __( '%s items were given to someone else and can go back', 'axle-trash' ) );
+				}
+
+				$count = $users->content_count( $post->ID );
 				/* translators: %s: a number of items. */
 				return $this->phrase( array( $count, false ), __( 'Authored %s item', 'axle-trash' ), __( 'Authored %s items', 'axle-trash' ) );
 			default:
