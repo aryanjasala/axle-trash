@@ -16,6 +16,13 @@ defined( 'ABSPATH' ) || exit;
 final class Items {
 
 	/**
+	 * The slow-path list, for the current user and until a post changes.
+	 *
+	 * @var array<string, \WP_Post[]>
+	 */
+	private static array $memo = array();
+
+	/**
 	 * Whether the person may see and act on an item. The check is the one core makes for a delete.
 	 *
 	 * @param \WP_Post $post       The parked post.
@@ -115,24 +122,105 @@ final class Items {
 	}
 
 	/**
-	 * Every top-level parked post, newest deletion first, cut down to what the person may see.
+	 * How the person's rights reach each kind: `all` (every item of the kind), `none` or `item`
+	 * (decided one item at a time). Items of an `item` kind and any `axle_trash_can` filter make
+	 * the list a per-item pass, which runs once per request.
 	 *
-	 * @param string $view       A view key, or an empty string for all.
-	 * @param bool   $check_caps False for WP-CLI.
-	 * @return \WP_Post[]
+	 * @param int  $uid        The user.
+	 * @param bool $check_caps False for WP-CLI.
+	 * @return array{fast: bool, types: string[]} `fast` is true when SQL alone can list and count; `types` are the post types the person may see then.
 	 */
-	public static function visible( string $view = '', bool $check_caps = true ): array {
-		$types = Kinds::post_types();
+	private static function plan( int $uid, bool $check_caps ): array {
+		$fast  = ! has_filter( 'axle_trash_can' );
+		$types = array();
 
-		if ( '' !== $view ) {
-			$types = array();
-			foreach ( Kinds::in_view( $view ) as $kind ) {
-				$types = array_merge( $types, Kinds::all()[ $kind ]['types'] );
+		foreach ( Kinds::all() as $key => $kind ) {
+			$mode = 'all';
+
+			if ( $check_caps ) {
+				$cap = Kinds::capability( (string) $key );
+
+				if ( 'delete_post' !== $cap ) {
+					$mode = user_can( $uid, $cap ) ? 'all' : 'none';
+				} else {
+					$mode = self::pattern_mode( (string) $kind['types'][0], $uid );
+				}
+			}
+
+			if ( 'item' === $mode ) {
+				$fast = false;
+			}
+
+			if ( 'none' !== $mode ) {
+				$types = array_merge( $types, $kind['types'] );
 			}
 		}
 
-		if ( array() === $types ) {
-			return array();
+		return array(
+			'fast'  => $fast,
+			'types' => $types,
+		);
+	}
+
+	/**
+	 * Whether a person may delete every post of a type (`all`), none (`none`) or it depends on the post (`item`).
+	 *
+	 * @param string $type Post type.
+	 * @param int    $uid  The user.
+	 * @return string
+	 */
+	private static function pattern_mode( string $type, int $uid ): string {
+		$object = get_post_type_object( $type );
+
+		if ( ! $object instanceof \WP_Post_Type ) {
+			return 'none';
+		}
+
+		if ( ! user_can( $uid, (string) $object->cap->delete_posts ) ) {
+			return 'none';
+		}
+
+		foreach ( array( 'delete_others_posts', 'delete_published_posts', 'delete_private_posts' ) as $cap ) {
+			if ( ! user_can( $uid, (string) $object->cap->$cap ) ) {
+				return 'item';
+			}
+		}
+
+		return 'all';
+	}
+
+	/**
+	 * The post types of a view, or of every kind for an empty view.
+	 *
+	 * @param string $view A view key, or an empty string for all.
+	 * @return string[]
+	 */
+	private static function view_types( string $view ): array {
+		if ( '' === $view ) {
+			return Kinds::post_types();
+		}
+
+		$types = array();
+
+		foreach ( Kinds::in_view( $view ) as $kind ) {
+			$types = array_merge( $types, Kinds::all()[ $kind ]['types'] );
+		}
+
+		return $types;
+	}
+
+	/**
+	 * Every top-level parked post, newest deletion first, as the slow path finds it: each one
+	 * checked against the person's rights. Read once per request and kept until a post changes.
+	 *
+	 * @param bool $check_caps False for WP-CLI.
+	 * @return \WP_Post[]
+	 */
+	private static function checked( bool $check_caps ): array {
+		$key = ( $check_caps ? get_current_user_id() : 0 ) . '|' . (string) wp_cache_get_last_changed( 'posts' );
+
+		if ( isset( self::$memo[ $key ] ) ) {
+			return self::$memo[ $key ];
 		}
 
 		$found = array();
@@ -141,7 +229,7 @@ final class Items {
 		do {
 			$page  = get_posts(
 				array(
-					'post_type'              => $types,
+					'post_type'              => Kinds::post_types(),
 					'post_status'            => Status::STATUS,
 					'posts_per_page'         => 100,
 					'paged'                  => $paged,
@@ -149,7 +237,7 @@ final class Items {
 					'order'                  => 'DESC',
 					'no_found_rows'          => true,
 					'update_post_term_cache' => false,
-					'meta_query'             => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Top-level items only, over a small set.
+					'meta_query'             => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Top-level items only.
 						array(
 							'key'     => Status::META_BATCH,
 							'compare' => 'NOT EXISTS',
@@ -175,7 +263,177 @@ final class Items {
 			static fn ( \WP_Post $a, \WP_Post $b ) => self::parked_at( $b->ID ) <=> self::parked_at( $a->ID )
 		);
 
+		self::$memo = array( $key => $items );
+
 		return $items;
+	}
+
+	/**
+	 * IDs of top-level parked posts of some types, newest deletion first, straight from the database.
+	 *
+	 * @param string[] $types  Post types.
+	 * @param int      $limit  The most to return.
+	 * @param int      $offset How many to skip.
+	 * @return int[]
+	 */
+	private static function rows( array $types, int $limit, int $offset ): array {
+		global $wpdb;
+
+		if ( array() === $types ) {
+			return array();
+		}
+
+		$in   = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
+		$args = array_merge( array( Status::META_AT, Status::STATUS ), $types, array( Status::META_BATCH, $limit, $offset ) );
+
+		// The only variable is a list of placeholders, one per post type.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders -- A paged list of top-level parked items. The only interpolation is a list of placeholders.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} a ON a.post_id = p.ID AND a.meta_key = %s WHERE p.post_status = %s AND p.post_type IN ( {$in} ) AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} b WHERE b.post_id = p.ID AND b.meta_key = %s ) ORDER BY CAST( a.meta_value AS UNSIGNED ) DESC, p.ID DESC LIMIT %d OFFSET %d",
+				$args
+			)
+		);
+		// phpcs:enable
+
+		return array_map( 'intval', (array) $ids );
+	}
+
+	/**
+	 * How many top-level parked posts there are of each type, straight from the database.
+	 *
+	 * @param string[] $types Post types.
+	 * @return array<string, int> Post type => count.
+	 */
+	private static function type_counts( array $types ): array {
+		global $wpdb;
+
+		if ( array() === $types ) {
+			return array();
+		}
+
+		$in   = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
+		$args = array_merge( array( Status::STATUS ), $types, array( Status::META_BATCH ) );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders -- One grouped count. The only interpolation is a list of placeholders.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT p.post_type AS type, COUNT(*) AS total FROM {$wpdb->posts} p WHERE p.post_status = %s AND p.post_type IN ( {$in} ) AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} b WHERE b.post_id = p.ID AND b.meta_key = %s ) GROUP BY p.post_type",
+				$args
+			),
+			ARRAY_A
+		);
+		// phpcs:enable
+
+		$counts = array();
+
+		foreach ( (array) $rows as $row ) {
+			$counts[ (string) $row['type'] ] = (int) $row['total'];
+		}
+
+		return $counts;
+	}
+
+	/**
+	 * One page of the trash for a view, with the total, cut down to what the person may see.
+	 * When their rights cover whole kinds, only that page is read from the database.
+	 *
+	 * @param string $view       A view key, or an empty string for all.
+	 * @param int    $page       Page number, from 1.
+	 * @param int    $per_page   Rows per page.
+	 * @param bool   $check_caps False for WP-CLI.
+	 * @return array{posts: \WP_Post[], total: int}
+	 */
+	public static function page( string $view, int $page, int $per_page, bool $check_caps = true ): array {
+		$page   = max( 1, $page );
+		$offset = ( $page - 1 ) * $per_page;
+		$plan   = self::plan( get_current_user_id(), $check_caps );
+		$types  = array_values( array_intersect( self::view_types( $view ), $plan['types'] ) );
+
+		if ( ! $plan['fast'] ) {
+			$all = array_values(
+				array_filter(
+					self::checked( $check_caps ),
+					static fn ( \WP_Post $post ) => in_array( $post->post_type, $types, true )
+				)
+			);
+
+			return array(
+				'posts' => array_slice( $all, $offset, $per_page ),
+				'total' => count( $all ),
+			);
+		}
+
+		$ids = self::rows( $types, $per_page, $offset );
+
+		if ( function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( $ids, false, true );
+		}
+
+		$posts = array();
+
+		foreach ( $ids as $id ) {
+			$post = get_post( $id );
+
+			if ( $post instanceof \WP_Post ) {
+				$posts[] = $post;
+			}
+		}
+
+		return array(
+			'posts' => $posts,
+			'total' => array_sum( self::type_counts( $types ) ),
+		);
+	}
+
+	/**
+	 * Every top-level parked post, newest deletion first, cut down to what the person may see.
+	 * Meant for actions that need the whole list. The screen uses page().
+	 *
+	 * @param string $view       A view key, or an empty string for all.
+	 * @param bool   $check_caps False for WP-CLI.
+	 * @return \WP_Post[]
+	 */
+	public static function visible( string $view = '', bool $check_caps = true ): array {
+		$plan  = self::plan( get_current_user_id(), $check_caps );
+		$types = array_values( array_intersect( self::view_types( $view ), $plan['types'] ) );
+
+		if ( array() === $types ) {
+			return array();
+		}
+
+		if ( ! $plan['fast'] ) {
+			return array_values(
+				array_filter(
+					self::checked( $check_caps ),
+					static fn ( \WP_Post $post ) => in_array( $post->post_type, $types, true )
+				)
+			);
+		}
+
+		$posts  = array();
+		$offset = 0;
+
+		do {
+			$ids = self::rows( $types, 500, $offset );
+
+			if ( function_exists( '_prime_post_caches' ) ) {
+				_prime_post_caches( $ids, false, true );
+			}
+
+			foreach ( $ids as $id ) {
+				$post = get_post( $id );
+
+				if ( $post instanceof \WP_Post ) {
+					$posts[] = $post;
+				}
+			}
+
+			$offset += 500;
+			$more    = count( $ids ) >= 500;
+		} while ( $more );
+
+		return $posts;
 	}
 
 	/**
@@ -191,11 +449,27 @@ final class Items {
 			$counts[ $view ] = 0;
 		}
 
-		foreach ( self::visible( '', $check_caps ) as $post ) {
-			$kind = Status::SNAPSHOT === $post->post_type ? Kinds::USER : Kinds::for_post_type( $post->post_type );
-			$view = Kinds::all()[ $kind ]['view'];
-			++$counts['all'];
-			++$counts[ $view ];
+		$plan = self::plan( get_current_user_id(), $check_caps );
+
+		if ( $plan['fast'] ) {
+			$by_type = self::type_counts( $plan['types'] );
+		} else {
+			$by_type = array();
+
+			foreach ( self::checked( $check_caps ) as $post ) {
+				$by_type[ $post->post_type ] = ( $by_type[ $post->post_type ] ?? 0 ) + 1;
+			}
+		}
+
+		foreach ( $by_type as $type => $total ) {
+			$kind = Kinds::for_post_type( (string) $type );
+
+			if ( '' === $kind ) {
+				continue;
+			}
+
+			$counts['all']                           += $total;
+			$counts[ Kinds::all()[ $kind ]['view'] ] += $total;
 		}
 
 		return $counts;

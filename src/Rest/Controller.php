@@ -96,7 +96,9 @@ final class Controller implements Service {
 	 */
 	public function restore( \WP_REST_Request $request ) {
 		$id    = (int) $request->get_param( 'id' );
-		$reset = ( new Users() )->needs_reset( $id );
+		$users = new Users();
+		$reset = $users->needs_reset( $id );
+		$owner = $reset > 0 ? $reset : $users->summary( $id )['id'];
 
 		$result = $this->trash->restore( $id, (bool) $request->get_param( 'replace' ) );
 
@@ -113,6 +115,13 @@ final class Controller implements Service {
 			// The account came back with a new random password. Nothing is sent: the caller decides.
 			$data['user_id']                 = $reset;
 			$data['password_reset_required'] = true;
+		}
+
+		$returned = Users::returned( $owner );
+
+		if ( null !== $returned ) {
+			// Content that "Attribute all content to" had given away, handed back.
+			$data['content_returned'] = $returned;
 		}
 
 		return new \WP_REST_Response( $data );

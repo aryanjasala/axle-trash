@@ -154,6 +154,21 @@ test.describe( 'Axle Trash', () => {
 		expect( count ).toBe( '1' );
 	} );
 
+	test( 'restoring an account that had its content attributed to someone hands the content back, except what was edited since', async () => {
+		const a = seed.author( 'handback' );
+		wp( 'user', 'delete', String( a.user ), '--reassign=1', '--yes' );
+		expect( seed.json( `return (int) get_post( ${ a.book } )->post_author;` ) ).toBe( 1 );
+		wpEval( `wp_update_post( array( 'ID' => ${ a.post }, 'post_title' => 'Edited by the admin' ) );` );
+
+		const snapshot = seed.json( `$p = get_posts( array( 'post_type' => 'axle_trash_user', 'post_status' => 'axle_trash', 'numberposts' => 1, 'fields' => 'ids' ) ); return $p[0];` );
+		wpEval( `global $wpdb; $wpdb->update( $wpdb->posts, array( 'post_modified_gmt' => gmdate( 'Y-m-d H:i:s', time() + 60 ) ), array( 'ID' => ${ a.post } ) );` );
+		wp( 'axle-trash', 'restore', String( snapshot ) );
+
+		expect( seed.json( `return (int) get_post( ${ a.book } )->post_author;` ) ).toBe( a.user );
+		expect( seed.json( `return (int) get_post( ${ a.att } )->post_author;` ) ).toBe( a.user );
+		expect( seed.json( `return (int) get_post( ${ a.post } )->post_author;` ) ).toBe( 1 );
+	} );
+
 	test( 'a person without the right sees no items and no counts they could not have deleted', async ( { browser, rest } ) => {
 		const others = seed.seedOthers();
 		await rest( 'DELETE', `/wp/v2/blocks/${ others.pattern }?force=true` );
@@ -484,6 +499,14 @@ test.describe( 'Axle Trash', () => {
 		wpEval( `wp_delete_post( ${ made.a }, true );` );
 		expect( seed.status( made.a ) ).toBeNull();
 		expect( wp( 'axle-trash', 'list', '--kind=menu', '--format=count' ) ).toBe( '0' );
+	} );
+
+	test( 'the Trash screen lists a second page of items', async ( { page } ) => {
+		wpEval( 'for ( $i = 0; $i < 23; $i++ ) { $id = wp_insert_post( array( "post_type" => "wp_navigation", "post_status" => "publish", "post_title" => "Menu " . $i ) ); wp_delete_post( $id, true ); }' );
+		await page.goto( '/wp-admin/tools.php?page=axle-trash' );
+		await expect( page.locator( '#the-list tr' ) ).toHaveCount( 20 );
+		await page.goto( '/wp-admin/tools.php?page=axle-trash&paged=2' );
+		await expect( page.locator( '#the-list tr' ) ).toHaveCount( 3 );
 	} );
 
 	test( 'a deleted media file waits with its files moved aside, and comes back where it was', async ( { rest } ) => {

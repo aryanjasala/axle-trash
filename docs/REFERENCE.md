@@ -17,7 +17,7 @@ WordPress deletes these for good, with no trash. Axle Trash catches the delete (
 
 A person only ever sees, counts, restores or deletes items they could have deleted. Everything else looks as if it does not exist.
 
-Deleting a user with "Delete all content" parks the account (the `wp_users` row without its password hash and activation key, and all user meta except `session_tokens` and `_application_passwords`) and every post, page, custom post and attachment that core would have deleted for good. Attachment files stay on disk. Posts and pages that core sends to its own trash stay there, linked to the snapshot. Restore puts the user back with the same ID, login and email (refused with the reason if either now belongs to someone else), their meta, and the content. The old password was never kept, so the account comes back with a new random password and the person who restored it sees a notice with a "Send a password reset link" button. Nothing is emailed until they press it. Restoring a user whose role you could not give to someone is refused. "Attribute all content to" is not touched: the account is kept, the content stays where it went.
+Deleting a user with "Delete all content" parks the account (the `wp_users` row without its password hash and activation key, and all user meta except `session_tokens` and `_application_passwords`) and every post, page, custom post and attachment that core would have deleted for good. Attachment files stay on disk. Posts and pages that core sends to its own trash stay there, linked to the snapshot. Restore puts the user back with the same ID, login and email (refused with the reason if either now belongs to someone else), their meta, and the content. The old password was never kept, so the account comes back with a new random password and the person who restored it sees a notice with a "Send a password reset link" button. Nothing is emailed until they press it. Restoring a user whose role you could not give to someone is refused. "Attribute all content to" parks the account too, and remembers which posts moved to the other person. Restoring the account hands those posts back, but only the ones that are still owned by that person and were not edited since. The rest stay where they are and the notice says how many. Turn it off with the `axle_trash_return_content` filter.
 
 Deleting a classic menu in Appearance > Menus or the Customizer parks the menu with its items. Restore brings it back with the same term ID and the same items, and puts it back in its theme locations when nothing else took them. Removing one item from a menu is core's plain delete. Widgets are not parked.
 
@@ -47,6 +47,8 @@ Items stay for 30 days. A daily job (`axle_trash_purge`) deletes older ones for 
 | `axle_trash_park_menu` | filter | `bool $park, WP_Term $term` | Return false to let one classic menu be deleted as before |
 | `axle_trash_media_files` | filter | `string[] $files, int $id` | Files, relative to the uploads folder, that move aside with a media file. Paths that leave the uploads folder are dropped |
 | `axle_trash_park_user` | filter | `bool $park, int $user_id` | Return false to let one user be deleted as before |
+| `axle_trash_return_content` | filter | `bool $return, int $snapshot_id, int $user_id` | Return false to leave attributed content where it is when an account is restored |
+| `axle_trash_moved_limit` | filter | `int $limit, int $user_id` | Most posts remembered for one "Attribute all content to". Default 200000, clamped to 0 to 1000000 |
 | `axle_trash_user_meta_skip` | filter | `string[] $keys` | User meta left out of snapshots. Default `session_tokens` |
 | `axle_trash_settings_capability` | filter | `string $cap` | Who changes the settings. Default `manage_options` |
 | `axle_trash_messages` | filter | `array $messages` | Texts for missing item, conflict and font parent |
@@ -57,6 +59,7 @@ Items stay for 30 days. A daily job (`axle_trash_purge`) deletes older ones for 
 | `axle_trash_deleted` | action | `int $id, string $kind, WP_Post $post` | An item was deleted for good |
 | `axle_trash_user_parked` | action | `int $snapshot, WP_User $user, bool $content` | A user account was saved just before core deleted it |
 | `axle_trash_menu_parked` | action | `int $snapshot, WP_Term $term, int $items` | A classic menu was saved just before core deleted it |
+| `axle_trash_content_returned` | action | `int $user_id, int $moved, int $skipped` | A restored account got its attributed content back. `$skipped` stayed where it was |
 | `axle_trash_purged` | action | `int $deleted` | The daily job finished a batch |
 
 Editor JS: filter `axleTrash.undoNotice` (`{ message, label }`, item info), actions `axleTrash.parked` and `axleTrash.restored`.
