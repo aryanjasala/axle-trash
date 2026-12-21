@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Axle Trash
  * Plugin URI:        https://wordpress.org/plugins/axle-trash/
- * Description:       Everything WordPress deletes for good goes to a trash first, and comes back with its original ID: templates, template parts, patterns, navigation menus, fonts and deleted users with their content.
+ * Description:       Templates, template parts, patterns, navigation menus, fonts and deleted users with their content go to a trash instead of being deleted for good, and come back with their original ID. Network Admin user and site deletes are not covered.
  * Version:           1.1.1
  * Requires at least: 6.6
  * Requires PHP:      7.4

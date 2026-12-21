@@ -26,10 +26,17 @@ final class AccessTest extends TestCase {
 	 */
 	private array $caps = array();
 
+	/**
+	 * Item IDs a site rule denies `delete_post` on, as a `map_meta_cap` filter would.
+	 *
+	 * @var int[]
+	 */
+	private array $denied = array();
+
 	protected function setUp(): void {
 		parent::setUp();
 
-		Functions\when( 'user_can' )->alias( fn ( $user, $cap ) => in_array( $cap, $this->caps, true ) );
+		Functions\when( 'user_can' )->alias( fn ( $user, $cap, $id = 0 ) => 'delete_post' === $cap ? ! in_array( $id, $this->denied, true ) : in_array( $cap, $this->caps, true ) );
 		Functions\when( 'current_user_can' )->alias( fn ( $cap ) => in_array( $cap, $this->caps, true ) );
 		Functions\when( 'get_current_user_id' )->justReturn( 7 );
 		Functions\when( 'get_post_type_object' )->justReturn(
@@ -86,6 +93,23 @@ final class AccessTest extends TestCase {
 		$this->caps = array( 'delete_others_posts' );
 
 		$this->assertFalse( Items::can( $this->parked( 'wp_block', 'private' ) ) );
+	}
+
+	public function test_a_site_rule_on_the_items_own_delete_post_check_is_respected(): void {
+		$this->caps   = array( 'delete_posts', 'delete_others_posts', 'delete_published_posts', 'delete_private_posts' );
+		$this->denied = array( 20 );
+
+		$this->assertFalse( Items::can( $this->parked( 'wp_block', 'publish', 3, 20 ) ) );
+		$this->assertTrue( Items::can( $this->parked( 'wp_block', 'publish', 3, 21 ) ) );
+	}
+
+	public function test_the_rest_route_respects_a_site_rule_on_the_item(): void {
+		$this->caps   = array( 'delete_posts', 'delete_others_posts', 'delete_published_posts', 'delete_private_posts' );
+		$this->denied = array( 20 );
+		Functions\when( 'rest_authorization_required_code' )->justReturn( 403 );
+		Functions\when( 'get_post' )->justReturn( $this->parked( 'wp_block', 'publish', 3, 20 ) );
+
+		$this->assertInstanceOf( \WP_Error::class, ( new Controller( new Trash() ) )->can_restore( new \WP_REST_Request( array( 'id' => 20 ) ) ) );
 	}
 
 	public function test_templates_and_users_use_their_own_capability(): void {
