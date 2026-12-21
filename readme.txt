@@ -8,7 +8,7 @@ Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Everything WordPress deletes for good goes to a trash first, and comes back with its original ID.
+Templates, patterns, navigation menus, fonts and deleted users go to a trash instead of being deleted for good, and come back with their original ID.
 
 == Description ==
 

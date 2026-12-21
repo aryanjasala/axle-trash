@@ -88,7 +88,7 @@ final class ListReadTest extends TestCase {
 		Functions\when( 'wp_cache_get' )->justReturn( false );
 		Functions\when( 'wp_cache_set' )->justReturn( true );
 		Functions\when( 'get_current_user_id' )->justReturn( 7 );
-		Functions\when( 'user_can' )->alias( fn ( $user, $cap ) => in_array( $cap, $this->caps, true ) );
+		Functions\when( 'user_can' )->alias( fn ( $user, $cap ) => 'delete_post' === $cap || in_array( $cap, $this->caps, true ) );
 		Functions\when( 'current_user_can' )->alias( fn ( $cap ) => in_array( $cap, $this->caps, true ) );
 		Functions\when( 'has_filter' )->justReturn( false );
 		Functions\when( 'get_post_type_object' )->justReturn(
