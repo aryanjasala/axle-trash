@@ -4,7 +4,7 @@ Tags: trash, undo, restore, site editor, templates
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -125,6 +125,15 @@ If the username or email now belongs to someone else, or someone took the user I
 5. The settings card: which kinds are kept and for how many days.
 
 == Changelog ==
+
+= 1.2.0 =
+* Fix: respect each item's own delete_post check, and say what the trash keeps
+* Fix: scan post content once per page in the Trash screen
+* New: undo "attribute all content to" by restoring the account
+* Fix: do not park content on a Network Admin user delete
+* Fix: answer a batched REST delete with each request's own item
+* Fix: stop wp axle-trash empty and delete when a delete is vetoed
+* Fix: read the Trash list once per request
 
 = 1.1.1 =
 * Fix: meet WordPress.org guidelines
