@@ -458,6 +458,16 @@ test.describe( 'Axle Trash', () => {
 		}
 	} );
 
+	test( 'a pattern that was in core trash comes back out of it, so the daily trash job leaves it alone', async ( { rest } ) => {
+		const { pattern } = seed.patternWithPost( 'CORE-TRASH' );
+		wpEval( `wp_trash_post( ${ pattern } );` );
+		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
+		expect( seed.status( pattern ) ).toBe( 'axle_trash' );
+		await rest( 'POST', `/axle-trash/v1/items/${ pattern }/restore` );
+		expect( seed.status( pattern ) ).toBe( 'publish' );
+		expect( parkedMeta( pattern, '_wp_trash_meta_time' ) ).toBe( '' );
+	} );
+
 	test( 'with "Keep the trash" on, deleting the plugin leaves the parked items and the settings', async ( { rest } ) => {
 		const { pattern } = seed.patternWithPost( 'KEEP' );
 		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
