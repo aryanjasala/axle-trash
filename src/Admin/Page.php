@@ -784,7 +784,7 @@ final class Page implements Service {
 			);
 		}
 
-		echo '</fieldset><p class="description">' . esc_html__( 'Anything you untick is deleted for good the way WordPress does it. Media files are off by default: their files stay on disk, in the uploads folder, until you restore them or the retention runs out.', 'axle-trash' ) . '</p></td></tr>';
+		echo '</fieldset><p class="description">' . esc_html__( 'Anything you untick is deleted for good the way WordPress does it. Media files are off by default: their files stay on disk, in the uploads folder, until you restore them or the retention runs out. If your site runs on nginx, see Tools > Site Health for a rule that keeps those files private.', 'axle-trash' ) . '</p></td></tr>';
 		echo '<tr><th scope="row"><label for="axle-trash-retention">' . esc_html__( 'Keep for', 'axle-trash' ) . '</label></th><td>';
 		printf( '<input type="number" id="axle-trash-retention" name="axle_trash_retention" min="1" max="3650" value="%d" class="small-text"> %s', (int) $saved['retention'], esc_html__( 'days', 'axle-trash' ) );
 		echo '<p class="description">' . esc_html__( 'A daily job deletes items older than this for good. Deleted users are kept for the same time.', 'axle-trash' ) . '</p></td></tr>';
