@@ -84,6 +84,7 @@ final class KindsAndSettingsTest extends TestCase {
 			array(
 				'kinds'     => array( 'pattern' ),
 				'retention' => 3650,
+				'keep'      => false,
 			),
 			$this->options[ Settings::OPTION ]
 		);
