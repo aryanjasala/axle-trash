@@ -1,7 +1,7 @@
 {
   "name": "axle-trash",
   "private": true,
-  "description": "Everything WordPress deletes for good goes to a trash first, and comes back with its original ID.",
+  "description": "Templates, patterns, navigation menus, fonts and deleted users go to a trash instead of being deleted for good, and come back with their original ID.",
   "license": "GPL-2.0-or-later",
   "scripts": {
     "env:start": "docker compose -f tests/e2e/env/docker-compose.yml up -d",
