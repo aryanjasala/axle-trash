@@ -47,7 +47,7 @@ Items stay for 30 days, then a daily job deletes them for good (font files and u
 * You can only restore a user if you are allowed to add users and to give their role.
 * "Attribute all content to" is not touched: the account is kept, the content stays where it went.
 * Multisite: the trash works per site. Deleting a user from the Network Admin, and deleting a whole site, are not covered. Nothing shows in Network Admin.
-* Deactivating the plugin leaves everything parked. Deleting the plugin finishes the parked deletes and removes its data.
+* Deactivating the plugin leaves everything parked. Deleting the plugin finishes the parked deletes and removes its data, unless you tick "Keep the trash" in the settings.
 * A deleted account's profile is kept for the retention period. See Privacy below.
 
 = Privacy =
@@ -90,7 +90,7 @@ The post never leaves the database. Only its status changes, so the ID in every 
 
 = What happens when I deactivate or delete the plugin? =
 
-Deactivating leaves everything parked, still hidden from the site, until you activate it again. Deleting the plugin from the Plugins screen deletes every parked item for good, the way WordPress would have, and removes its settings and copies of users.
+Deactivating leaves everything parked, still hidden from the site, until you activate it again. Deleting the plugin from the Plugins screen deletes every parked item for good, the way WordPress would have, and removes its settings and copies of users. If you want to turn the plugin off without losing the safety net, tick "Keep the trash" in the settings first: everything stays in the database, hidden, and is back when you install the plugin again.
 
 = Can I turn it off for one kind of item? =
 
