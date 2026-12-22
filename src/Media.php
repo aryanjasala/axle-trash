@@ -26,6 +26,12 @@ final class Media {
 	/** The meta key of the list of moved files, as JSON, relative to the uploads folder. */
 	public const META_FILES = '_axle_trash_files';
 
+	/** The probe file Site Health asks the web server for. */
+	public const PROBE = 'probe.txt';
+
+	/** The text inside the probe file. */
+	public const PROBE_BODY = 'axle-trash-probe';
+
 	/**
 	 * Moves the files of an attachment into the trash folder.
 	 *
@@ -307,6 +313,79 @@ final class Media {
 		if ( ! $fs->exists( $dir . '/.htaccess' ) ) {
 			$fs->put_contents( $dir . '/.htaccess', "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n" );
 		}
+
+		// IIS reads web.config. Nginx reads neither file: see exposed() and the Site Health test.
+		if ( ! $fs->exists( $dir . '/web.config' ) ) {
+			$fs->put_contents( $dir . '/web.config', "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration>\n\t<system.webServer>\n\t\t<authorization>\n\t\t\t<deny users=\"*\" />\n\t\t</authorization>\n\t</system.webServer>\n</configuration>\n" );
+		}
+	}
+
+	/**
+	 * Whether a web server hands out the held files to anyone who knows the address.
+	 *
+	 * Apache and IIS obey the rule files written next to the files. Nginx does not read them, and a
+	 * host can ignore them too. This asks the web server for a small probe file in the trash folder.
+	 *
+	 * @return bool|null True when the probe is served, false when the web server refuses it, null when
+	 *                   the site could not be asked.
+	 */
+	public function exposed(): ?bool {
+		$fs      = $this->filesystem();
+		$base    = $this->uploads();
+		$uploads = wp_upload_dir( null, false );
+
+		if ( null === $fs || '' === $base || empty( $uploads['baseurl'] ) ) {
+			return null;
+		}
+
+		$dir = $base . '/' . self::DIR;
+
+		if ( ! wp_mkdir_p( $dir ) ) {
+			return null;
+		}
+
+		$this->protect( $fs, $dir );
+
+		if ( ! $fs->exists( $dir . '/' . self::PROBE ) ) {
+			$fs->put_contents( $dir . '/' . self::PROBE, self::PROBE_BODY );
+		}
+
+		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_remote_get_wp_remote_get -- A request to this site's own uploads folder, run only from Site Health.
+		$response = wp_remote_get(
+			trailingslashit( (string) $uploads['baseurl'] ) . self::DIR . '/' . self::PROBE,
+			array(
+				'timeout'   => 3,
+				'sslverify' => (bool) apply_filters( 'https_local_ssl_verify', false ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's own filter for loopback requests.
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return null;
+		}
+
+		$exposed = 200 === (int) wp_remote_retrieve_response_code( $response ) && false !== strpos( wp_remote_retrieve_body( $response ), self::PROBE_BODY );
+
+		/**
+		 * Filters whether the held media files can be fetched from the web.
+		 *
+		 * @param bool|null $exposed True when the web server serves them, null when unknown.
+		 */
+		$filtered = apply_filters( 'axle_trash_media_exposed', $exposed );
+
+		return null === $filtered ? null : (bool) $filtered;
+	}
+
+	/**
+	 * The nginx rule that keeps the trash folder private, with this site's own uploads path.
+	 *
+	 * @return string One `location` block.
+	 */
+	public function nginx_rule(): string {
+		$uploads = wp_upload_dir( null, false );
+		$path    = (string) wp_parse_url( (string) $uploads['baseurl'], PHP_URL_PATH );
+		$path    = '/' . trim( '' === $path ? 'wp-content/uploads' : $path, '/' ) . '/' . self::DIR . '/';
+
+		return 'location ^~ ' . $path . ' { deny all; return 403; }';
 	}
 
 	/**
