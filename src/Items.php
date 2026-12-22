@@ -59,9 +59,11 @@ final class Items {
 	/**
 	 * Whether the person could have deleted the post, judged as it was before it was parked.
 	 *
-	 * Core's `delete_post` check reads the post's current status. A parked post has the internal
-	 * status, so that check would ignore "published" and let a person without the right to delete
-	 * published items see and restore one. This runs the same steps core does, with the old status.
+	 * Two checks, and both must pass. First core's own `delete_post` meta capability on the item,
+	 * so every per-item rule a site adds through `map_meta_cap` or `user_has_cap` still applies.
+	 * Core reads the post's current status, though, and a parked post has the internal one, so that
+	 * check alone would ignore "published" and let a person without the right to delete published
+	 * items see and restore one. The second check runs core's steps again with the old status.
 	 *
 	 * @param \WP_Post $post    The parked post.
 	 * @param int      $user_id The user.
@@ -71,6 +73,10 @@ final class Items {
 		$type = get_post_type_object( $post->post_type );
 
 		if ( ! $type instanceof \WP_Post_Type ) {
+			return false;
+		}
+
+		if ( ! user_can( $user_id, 'delete_post', $post->ID ) ) {
 			return false;
 		}
 
