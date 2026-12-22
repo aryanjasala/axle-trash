@@ -58,6 +58,6 @@ final class HeldFilesPrivateTest extends TestCase {
 
 		$this->options['axle_trash_settings'] = array( 'kinds' => array( 'template', 'media' ) );
 		$tests                                = $health->add_test( array() );
-		$this->assertSame( 'axle_trash_media_private', $tests['async']['axle_trash_media_private']['test'] );
+		$this->assertSame( 'axle-trash-media-private', $tests['async']['axle-trash-media-private']['test'] );
 	}
 }

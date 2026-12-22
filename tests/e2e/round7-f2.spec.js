@@ -17,10 +17,10 @@ test.describe( 'Axle Trash held files stay private', () => {
 
 	test( 'the Site Health test is offered only when media is kept, and names this site\'s own path', () => {
 		wp( 'option', 'update', 'axle_trash_settings', '{"kinds":["template"],"retention":30}', '--format=json' );
-		expect( seed.json( 'return isset( apply_filters( "site_status_tests", array() )["async"]["axle_trash_media_private"] );' ) ).toBe( false );
+		expect( seed.json( 'return isset( apply_filters( "site_status_tests", array() )["async"]["axle-trash-media-private"] );' ) ).toBe( false );
 
 		wp( 'option', 'update', 'axle_trash_settings', '{"kinds":["media"],"retention":30}', '--format=json' );
-		expect( seed.json( 'return isset( apply_filters( "site_status_tests", array() )["async"]["axle_trash_media_private"] );' ) ).toBe( true );
+		expect( seed.json( 'return isset( apply_filters( "site_status_tests", array() )["async"]["axle-trash-media-private"] );' ) ).toBe( true );
 
 		const rule = seed.json( 'return ( new AryanX\\Axle\\Trash\\Media() )->nginx_rule();' );
 		expect( rule ).toContain( '/axle-trash/ { deny all; return 403; }' );

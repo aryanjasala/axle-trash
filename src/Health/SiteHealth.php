@@ -27,7 +27,7 @@ final class SiteHealth implements Service {
 	 */
 	public function register(): void {
 		add_filter( 'site_status_tests', array( $this, 'add_test' ) );
-		add_action( 'wp_ajax_health-check-axle_trash_media_private', array( $this, 'ajax_media_private' ) );
+		add_action( 'wp_ajax_health-check-axle-trash-media-private', array( $this, 'ajax_media_private' ) );
 	}
 
 	/**
@@ -43,10 +43,11 @@ final class SiteHealth implements Service {
 			'test'  => array( $this, 'run' ),
 		);
 
+		// The test name has no underscore: Site Health's script turns only the first one into a dash when it builds the ajax action.
 		if ( Settings::keeps( Kinds::MEDIA ) ) {
-			$tests['async']['axle_trash_media_private'] = array(
+			$tests['async']['axle-trash-media-private'] = array(
 				'label'             => __( 'Files held by the Axle trash are private', 'axle-trash' ),
-				'test'              => 'axle_trash_media_private',
+				'test'              => 'axle-trash-media-private',
 				'has_rest'          => false,
 				'async_direct_test' => array( $this, 'run_media_private' ),
 			);
@@ -85,7 +86,7 @@ final class SiteHealth implements Service {
 			),
 			'description' => '<p>' . esc_html__( 'The web server refuses to hand out the media files that wait in the trash folder.', 'axle-trash' ) . '</p>',
 			'actions'     => '',
-			'test'        => 'axle_trash_media_private',
+			'test'        => 'axle-trash-media-private',
 		);
 
 		if ( null === $exposed ) {
