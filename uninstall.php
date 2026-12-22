@@ -2,7 +2,7 @@
 /**
  * Removes everything Axle Trash stored. Runs when the plugin is deleted from wp-admin.
  *
- * What people deleted on purpose and was waiting in the trash is deleted for good, the way
+ * Unless the "Keep the trash" setting is on, what people deleted on purpose and was waiting in the trash is deleted for good, the way
  * WordPress would have done it (font files and upload files included). Content that went to
  * WordPress's own trash stays there.
  *
@@ -16,6 +16,15 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
  */
 function axle_trash_uninstall_site(): void {
 	global $wpdb;
+
+	// The person chose to keep the trash: leave every parked item, its meta and the settings as they are.
+	$settings = get_option( 'axle_trash_settings', array() );
+
+	if ( is_array( $settings ) && ! empty( $settings['keep'] ) ) {
+		wp_unschedule_hook( 'axle_trash_purge' );
+		wp_unschedule_hook( 'axle_trash_purge_more' );
+		return;
+	}
 
 	// The plugin is not loaded here, so WordPress's own delete code runs unhindered.
 	do {

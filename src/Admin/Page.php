@@ -420,6 +420,7 @@ final class Page implements Service {
 			array(
 				'kinds'     => isset( $_POST['axle_trash_kinds'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['axle_trash_kinds'] ) ) : array(),
 				'retention' => isset( $_POST['axle_trash_retention'] ) ? absint( wp_unslash( $_POST['axle_trash_retention'] ) ) : Settings::DEFAULT_DAYS,
+				'keep'      => isset( $_POST['axle_trash_keep'] ),
 			)
 		);
 
@@ -767,6 +768,8 @@ final class Page implements Service {
 		echo '<tr><th scope="row"><label for="axle-trash-retention">' . esc_html__( 'Keep for', 'axle-trash' ) . '</label></th><td>';
 		printf( '<input type="number" id="axle-trash-retention" name="axle_trash_retention" min="1" max="3650" value="%d" class="small-text"> %s', (int) $saved['retention'], esc_html__( 'days', 'axle-trash' ) );
 		echo '<p class="description">' . esc_html__( 'A daily job deletes items older than this for good. Deleted users are kept for the same time.', 'axle-trash' ) . '</p></td></tr>';
+		echo '<tr><th scope="row">' . esc_html__( 'When the plugin is deleted', 'axle-trash' ) . '</th><td><label><input type="checkbox" name="axle_trash_keep" value="1"' . checked( $saved['keep'], true, false ) . '> ' . esc_html__( 'Keep the trash', 'axle-trash' ) . '</label>';
+		echo '<p class="description">' . esc_html__( 'Off by default: deleting the plugin deletes everything waiting here for good. Tick this to keep it all in the database, so it is here again if you install the plugin back. Until then it stays hidden.', 'axle-trash' ) . '</p></td></tr>';
 		echo '</tbody></table>';
 		submit_button( __( 'Save settings', 'axle-trash' ) );
 		echo '</form></section>';

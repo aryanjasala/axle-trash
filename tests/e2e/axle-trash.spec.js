@@ -458,6 +458,15 @@ test.describe( 'Axle Trash', () => {
 		}
 	} );
 
+	test( 'with "Keep the trash" on, deleting the plugin leaves the parked items and the settings', async ( { rest } ) => {
+		const { pattern } = seed.patternWithPost( 'KEEP' );
+		await rest( 'DELETE', `/wp/v2/blocks/${ pattern }?force=true` );
+		wp( 'option', 'update', 'axle_trash_settings', '{"kinds":["pattern"],"retention":5,"keep":true}', '--format=json' );
+		wpEval( 'remove_all_filters( "pre_delete_post" ); define( "WP_UNINSTALL_PLUGIN", "axle-trash/axle-trash.php" ); include WP_PLUGIN_DIR . "/axle-trash/uninstall.php";' );
+		expect( seed.status( pattern ) ).toBe( 'axle_trash' );
+		expect( wpEval( 'echo false === get_option( "axle_trash_settings" ) ? "gone" : "left";' ) ).toBe( 'left' );
+	} );
+
 	test( 'a pattern used after a nested attribute still counts as in use', async ( { rest } ) => {
 		const { pattern, post } = seed.patternWithPost( 'NESTED' );
 		wpEval( `wp_update_post( array( 'ID' => ${ post }, 'post_content' => '<!-- wp:block {"lock":{"move":true},"ref":${ pattern }} /-->' ) );` );
