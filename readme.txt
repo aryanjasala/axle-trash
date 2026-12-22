@@ -4,11 +4,11 @@ Tags: trash, undo, restore, site editor, templates
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Everything WordPress deletes for good goes to a trash first, and comes back with its original ID.
+Templates, patterns, navigation menus, fonts and deleted users go to a trash instead of being deleted for good, and come back with their original ID.
 
 == Description ==
 
@@ -45,7 +45,7 @@ Items stay for 30 days, then a daily job deletes them for good (font files and u
 * A restored user comes back with the same ID, login and email. If the login or email now belongs to someone else, the restore is refused and says why.
 * The password is not kept. A restored user gets a new random password, and you see a notice with a "Send a password reset link" button. Nothing is emailed until you press it.
 * You can only restore a user if you are allowed to add users and to give their role.
-* "Attribute all content to" is not touched: the account is kept, the content stays where it went.
+* "Attribute all content to" is covered too: restoring the account hands back the posts that moved, unless they were edited or changed owner since.
 * Multisite: the trash works per site. Deleting a user from the Network Admin, and deleting a whole site, are not covered. Nothing shows in Network Admin.
 * Deactivating the plugin leaves everything parked. Deleting the plugin finishes the parked deletes and removes its data, unless you tick "Keep the trash" in the settings.
 * A deleted account's profile is kept for the retention period. See Privacy below.
@@ -125,6 +125,15 @@ If the username or email now belongs to someone else, or someone took the user I
 5. The settings card: which kinds are kept and for how many days.
 
 == Changelog ==
+
+= 1.2.0 =
+* Fix: respect each item's own delete_post check, and say what the trash keeps
+* Fix: scan post content once per page in the Trash screen
+* New: undo "attribute all content to" by restoring the account
+* Fix: do not park content on a Network Admin user delete
+* Fix: answer a batched REST delete with each request's own item
+* Fix: stop wp axle-trash empty and delete when a delete is vetoed
+* Fix: read the Trash list once per request
 
 = 1.1.1 =
 * Fix: meet WordPress.org guidelines

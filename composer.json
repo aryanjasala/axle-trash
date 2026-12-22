@@ -1,6 +1,6 @@
 {
   "name": "aryanx/axle-trash",
-  "description": "Everything WordPress deletes for good goes to a trash first, and comes back with its original ID.",
+  "description": "Templates, patterns, navigation menus, fonts and deleted users go to a trash instead of being deleted for good, and come back with their original ID.",
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",
   "authors": [

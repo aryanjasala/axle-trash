@@ -42,6 +42,8 @@ function axle_trash_uninstall_site(): void {
 	delete_post_meta_by_key( '_axle_trash_theme' );
 	delete_post_meta_by_key( '_axle_trash_user' );
 	delete_post_meta_by_key( '_axle_trash_email' );
+	delete_post_meta_by_key( '_axle_trash_moved' );
+	delete_post_meta_by_key( '_axle_trash_moved_n' );
 
 	delete_option( 'axle_trash_settings' );
 	delete_option( 'axle_trash_notice' );
