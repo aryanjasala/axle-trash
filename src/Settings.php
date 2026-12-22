@@ -23,7 +23,7 @@ final class Settings {
 	/**
 	 * The saved settings with defaults filled in.
 	 *
-	 * @return array{kinds: string[], retention: int}
+	 * @return array{kinds: string[], retention: int, keep: bool}
 	 */
 	public static function saved(): array {
 		$saved = get_option( self::OPTION, array() );
@@ -37,6 +37,7 @@ final class Settings {
 		return array(
 			'kinds'     => $kinds,
 			'retention' => $days > 0 ? $days : self::DEFAULT_DAYS,
+			'keep'      => ! empty( $saved['keep'] ),
 		);
 	}
 
@@ -87,7 +88,7 @@ final class Settings {
 	/**
 	 * Saves the settings from a form submission.
 	 *
-	 * @param array<string, mixed> $input Raw input: `kinds` (list) and `retention` (number).
+	 * @param array<string, mixed> $input Raw input: `kinds` (list), `retention` (number) and `keep` (bool).
 	 */
 	public static function save( array $input ): void {
 		$known = array_keys( Kinds::all() );
@@ -99,6 +100,7 @@ final class Settings {
 			array(
 				'kinds'     => $kinds,
 				'retention' => max( 1, min( 3650, $days ) ),
+				'keep'      => ! empty( $input['keep'] ),
 			),
 			false
 		);
