@@ -49,6 +49,7 @@ Items stay for 30 days, then a daily job deletes them for good (font files and u
 * You can only restore a user if you are allowed to add users and to give their role.
 * "Attribute all content to" is covered too: restoring the account hands back the posts that moved, unless they were edited or changed owner since.
 * Multisite: the trash works per site. Deleting a user from the Network Admin, and deleting a whole site, are not covered. Nothing shows in Network Admin.
+* Media files that wait in the trash sit in `uploads/axle-trash`. The plugin writes deny rules there for Apache and IIS. Nginx ignores them, so when Media file is switched on, Site Health asks your own site for a small probe file and shows the nginx rule to add if it can be opened.
 * Deactivating the plugin leaves everything parked. Deleting the plugin finishes the parked deletes and removes its data, unless you tick "Keep the trash" in the settings.
 * A deleted account's profile is kept for the retention period. See Privacy below.
 

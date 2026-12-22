@@ -23,6 +23,8 @@ Deleting a classic menu in Appearance > Menus or the Customizer parks the menu w
 
 Media files are opt in, because their files take disk space while they wait. Tick Media file in the settings and a media file deleted for good keeps its row, and its original, every generated size and the image editor backups move to `uploads/axle-trash/<id>/`. Restore moves them back to the same paths, and is refused with the reason when a newer file took one of those names. Deleting for good, or the daily job, removes the held files. Files that live outside the uploads folder (a CDN or an offload plugin's bucket) are never touched. Files core had already sent to its own media trash are deleted as usual by core's own job.
 
+Held files are deleted content, so they should not be public. The folder gets an `.htaccess` deny rule (Apache) and a `web.config` (IIS). Nginx reads neither. With Media file on, Site Health asks the site's own uploads URL for `axle-trash/probe.txt` and, when the web server serves it, shows the rule to add to the server block, with this site's uploads path, for example `location ^~ /wp-content/uploads/axle-trash/ { deny all; return 403; }`.
+
 Not handled: network-level user deletion and site deletion on multisite. On multisite the trash works per site.
 
 ## The Trash screen
@@ -46,6 +48,7 @@ Items stay for 30 days. A daily job (`axle_trash_purge`) deletes older ones for 
 | `axle_trash_park` | filter | `bool $park, WP_Post $post, string $kind` | Return false to let core delete one item for good |
 | `axle_trash_park_menu` | filter | `bool $park, WP_Term $term` | Return false to let one classic menu be deleted as before |
 | `axle_trash_media_files` | filter | `string[] $files, int $id` | Files, relative to the uploads folder, that move aside with a media file. Paths that leave the uploads folder are dropped |
+| `axle_trash_media_exposed` | filter | `?bool $exposed` | Whether the web server hands out the held media files. Return false to silence the Site Health test, true to force it |
 | `axle_trash_park_user` | filter | `bool $park, int $user_id` | Return false to let one user be deleted as before |
 | `axle_trash_return_content` | filter | `bool $return, int $snapshot_id, int $user_id` | Return false to leave attributed content where it is when an account is restored |
 | `axle_trash_moved_limit` | filter | `int $limit, int $user_id` | Most posts remembered for one "Attribute all content to". Default 200000, clamped to 0 to 1000000 |
@@ -94,6 +97,8 @@ The snapshot holds the account's profile row (username, email, display name, URL
 ## Site Health
 
 "The Axle trash is emptied on time": recommended when items are older than the retention plus a day, which means WP-Cron is not running.
+
+"Files held by the Axle trash are private": only when Media file is kept. Recommended when the web server serves the probe file in `uploads/axle-trash`, with the nginx rule to add. The check runs in the background of the Site Health screen and makes one request to the site itself.
 
 ## Data
 
