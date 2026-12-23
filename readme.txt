@@ -4,7 +4,7 @@ Tags: trash, undo, restore, site editor, templates
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,6 +133,19 @@ If the username or email now belongs to someone else, or someone took the user I
 5. The settings card: which kinds are kept and for how many days.
 
 == Changelog ==
+
+= 1.3.0 =
+* Fix: check delete_post on every item, and on the item a restore replaces
+* New: keep removed widgets in the trash
+* Fix: exit with an error when empty leaves items behind
+* Fix: keep held media files when a delete is blocked
+* Fix: keep the HTML of restored posts when WP-CLI restores a user
+* Fix: bring menu term meta back unchanged on restore
+* Fix: warn when held media files can be opened from the web
+* New: hold media files in the trash when you turn it on
+* New: keep deleted classic menus in the trash
+* Fix: restore a pattern from core's trash with its old status
+* Fix: keep the trash when the plugin is deleted, if asked
 
 = 1.2.0 =
 * Fix: respect each item's own delete_post check, and say what the trash keeps
