@@ -5,12 +5,15 @@ const seed = require( './seed' );
 const sidebar = ( id ) => JSON.parse( wpEval( `echo wp_json_encode( array_values( wp_get_sidebars_widgets()['${ id }'] ?? array() ) );` ) );
 
 test.describe( 'removed widgets', () => {
+	let theme;
+
 	test.beforeAll( () => {
 		seed.installFixture();
+		theme = wp( 'option', 'get', 'stylesheet' );
 		wp( 'theme', 'install', 'twentytwentyone', '--activate' );
 	} );
 	test.beforeEach( () => seed.reset() );
-	test.afterAll( () => wp( 'theme', 'activate', 'twentytwentyfive' ) );
+	test.afterAll( () => wp( 'theme', 'activate', theme ) );
 
 	test( 'a widget removed for good is restored with its content and place', async ( { rest } ) => {
 		const made = ( await rest( 'POST', '/wp/v2/widgets', { id_base: 'block', sidebar: 'sidebar-1', instance: { raw: { content: '<!-- wp:paragraph --><p>WIDGET-MARKER</p><!-- /wp:paragraph -->' } } } ) ).body;
