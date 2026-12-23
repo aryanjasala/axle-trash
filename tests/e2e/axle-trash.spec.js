@@ -386,7 +386,7 @@ test.describe( 'Axle Trash', () => {
 		expect( saved ).not.toContain( 'RESETKEY' );
 		expect( saved ).not.toContain( '_application_passwords' );
 		expect( saved ).toContain( 'oldsnap@example.com' );
-		expect( seed.json( 'return (int) get_option( "axle_trash_data_version" );' ) ).toBe( 3 );
+		expect( seed.json( 'return (int) get_option( "axle_trash_data_version" );' ) ).toBe( 4 );
 	} );
 
 	test( 'a published pattern needs the right to delete published items, so a contributor sees nothing and cannot restore it', async ( { browser, rest } ) => {

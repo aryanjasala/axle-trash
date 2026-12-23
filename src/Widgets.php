@@ -64,7 +64,7 @@ final class Widgets {
 			return;
 		}
 
-		$sidebars = (array) wp_get_sidebars_widgets();
+		$sidebars = $this->sidebars();
 		$position = array_search( $widget_id, array_values( (array) ( $sidebars[ $sidebar_id ] ?? array() ) ), true );
 		$area     = $this->area_name( $sidebar_id );
 		$title    = $this->title( $id_base, $instance );
@@ -116,6 +116,19 @@ final class Widgets {
 		 * @param string $sidebar_id The widget area it was in.
 		 */
 		do_action( 'axle_trash_widget_parked', $id, $widget_id, $sidebar_id );
+	}
+
+	/**
+	 * Every widget area with the IDs of its widgets.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function sidebars(): array {
+		$sidebars = get_option( 'sidebars_widgets', array() );
+		$sidebars = is_array( $sidebars ) ? $sidebars : array();
+		unset( $sidebars['array_version'] );
+
+		return $sidebars;
 	}
 
 	/**
@@ -192,7 +205,7 @@ final class Widgets {
 		update_option( 'widget_' . $id_base, $settings );
 
 		$widget_id = $id_base . '-' . $number;
-		$sidebars  = (array) wp_get_sidebars_widgets();
+		$sidebars  = $this->sidebars();
 		$sidebar   = (string) ( $data['sidebar'] ?? '' );
 		$position  = (int) ( $data['position'] ?? -1 );
 

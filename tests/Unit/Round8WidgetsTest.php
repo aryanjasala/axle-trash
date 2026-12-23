@@ -28,6 +28,7 @@ final class Round8WidgetsTest extends TestCase {
 
 		$this->meta     = array();
 		$this->sidebars = array( 'footer' => array( 'block-2', 'block-3', 'block-4' ) );
+		$this->options['sidebars_widgets']    = &$this->sidebars;
 		$this->options['axle_trash_settings'] = array( 'kinds' => array( 'widget' ), 'retention' => 30 );
 		$this->options['widget_block']        = array(
 			3              => array( 'content' => '<p>Opening "hours" \\ times</p>' ),
@@ -50,7 +51,6 @@ final class Round8WidgetsTest extends TestCase {
 			}
 		);
 		Functions\when( 'get_post_meta' )->alias( fn ( $id, $key ) => $this->meta[ $key ] ?? '' );
-		Functions\when( 'wp_get_sidebars_widgets' )->alias( fn () => $this->sidebars );
 		Functions\when( 'wp_set_sidebars_widgets' )->alias(
 			function ( $sidebars ) {
 				$this->sidebars = $sidebars;
