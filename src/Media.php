@@ -136,17 +136,11 @@ final class Media {
 	}
 
 	/**
-	 * Deletes the held files of an attachment for good. Does nothing for an attachment that holds none.
+	 * Deletes the held files of an attachment for good.
 	 *
 	 * @param int $id The attachment ID.
-	 * @return bool True when the attachment held files, so the caller must keep core from deleting
-	 *              whatever now lives at their old paths.
 	 */
-	public function discard( int $id ): bool {
-		if ( array() === $this->held( $id ) ) {
-			return false;
-		}
-
+	public function discard( int $id ): void {
 		$fs     = $this->filesystem();
 		$target = $this->folder( $id );
 
@@ -155,8 +149,6 @@ final class Media {
 		}
 
 		delete_post_meta( $id, self::META_FILES );
-
-		return true;
 	}
 
 	/**
