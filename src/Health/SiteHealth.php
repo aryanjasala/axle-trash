@@ -9,9 +9,11 @@ namespace AryanX\Axle\Trash\Health;
 
 use AryanX\Axle\Trash\Admin\Page;
 use AryanX\Axle\Trash\Items;
+use AryanX\Axle\Trash\Media;
 use AryanX\Axle\Trash\Retention;
 use AryanX\Axle\Trash\Service;
 use AryanX\Axle\Trash\Settings;
+use AryanX\Axle\Trash\Kinds;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -25,6 +27,7 @@ final class SiteHealth implements Service {
 	 */
 	public function register(): void {
 		add_filter( 'site_status_tests', array( $this, 'add_test' ) );
+		add_action( 'wp_ajax_health-check-axle-trash-media-private', array( $this, 'ajax_media_private' ) );
 	}
 
 	/**
@@ -40,7 +43,73 @@ final class SiteHealth implements Service {
 			'test'  => array( $this, 'run' ),
 		);
 
+		// The test name has no underscore: Site Health's script turns only the first one into a dash when it builds the ajax action.
+		if ( Settings::keeps( Kinds::MEDIA ) ) {
+			$tests['async']['axle-trash-media-private'] = array(
+				'label'             => __( 'Files held by the Axle trash are private', 'axle-trash' ),
+				'test'              => 'axle-trash-media-private',
+				'has_rest'          => false,
+				'async_direct_test' => array( $this, 'run_media_private' ),
+			);
+		}
+
 		return $tests;
+	}
+
+	/**
+	 * Answers the asynchronous Site Health request for the held files test.
+	 */
+	public function ajax_media_private(): void {
+		check_ajax_referer( 'health-check-site-status' );
+
+		if ( ! current_user_can( 'view_site_health_checks' ) ) {
+			wp_send_json_error();
+		}
+
+		wp_send_json_success( $this->run_media_private() );
+	}
+
+	/**
+	 * Recommended when the web server hands out the files that wait in the trash folder.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function run_media_private(): array {
+		$media   = new Media();
+		$exposed = $media->exposed();
+		$result  = array(
+			'label'       => __( 'Files held by the Axle trash are private', 'axle-trash' ),
+			'status'      => 'good',
+			'badge'       => array(
+				'label' => __( 'Trash', 'axle-trash' ),
+				'color' => 'blue',
+			),
+			'description' => '<p>' . esc_html__( 'The web server refuses to hand out the media files that wait in the trash folder.', 'axle-trash' ) . '</p>',
+			'actions'     => '',
+			'test'        => 'axle-trash-media-private',
+		);
+
+		if ( null === $exposed ) {
+			$result['status']         = 'recommended';
+			$result['label']          = __( 'Could not check whether files held by the Axle trash are private', 'axle-trash' );
+			$result['description']    = '<p>' . esc_html__( 'This site could not ask its own web server for a file in the trash folder. If you use nginx, add the rule below, because nginx does not read the rule files placed next to the held files.', 'axle-trash' ) . '</p>';
+			$result['actions']        = '<p><code>' . esc_html( $media->nginx_rule() ) . '</code></p>';
+			$result['badge']['color'] = 'orange';
+
+			return $result;
+		}
+
+		if ( ! $exposed ) {
+			return $result;
+		}
+
+		$result['status']         = 'recommended';
+		$result['label']          = __( 'Files held by the Axle trash can be opened from the web', 'axle-trash' );
+		$result['description']    = '<p>' . esc_html__( 'Anyone who knows the address of a file that waits in the trash can open it. Deleted files should not be public. Apache and IIS follow the rule files the plugin writes. This web server does not, which is usual for nginx. Add this rule to the server configuration and reload it, or turn off Media file in the Trash settings.', 'axle-trash' ) . '</p>';
+		$result['actions']        = '<p><code>' . esc_html( $media->nginx_rule() ) . '</code></p>';
+		$result['badge']['color'] = 'orange';
+
+		return $result;
 	}
 
 	/**
