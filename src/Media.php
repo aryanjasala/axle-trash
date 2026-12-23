@@ -330,6 +330,24 @@ final class Media {
 	 *                   the site could not be asked.
 	 */
 	public function exposed(): ?bool {
+		$exposed = $this->probe();
+
+		/**
+		 * Filters whether the held media files can be fetched from the web.
+		 *
+		 * @param bool|null $exposed True when the web server serves them, null when unknown.
+		 */
+		$filtered = apply_filters( 'axle_trash_media_exposed', $exposed );
+
+		return null === $filtered ? null : (bool) $filtered;
+	}
+
+	/**
+	 * Asks the web server for the probe file.
+	 *
+	 * @return bool|null True when it is served, false when it is refused, null when the site could not be asked.
+	 */
+	private function probe(): ?bool {
 		$fs      = $this->filesystem();
 		$base    = $this->uploads();
 		$uploads = wp_upload_dir( null, false );
@@ -363,16 +381,7 @@ final class Media {
 			return null;
 		}
 
-		$exposed = 200 === (int) wp_remote_retrieve_response_code( $response ) && false !== strpos( wp_remote_retrieve_body( $response ), self::PROBE_BODY );
-
-		/**
-		 * Filters whether the held media files can be fetched from the web.
-		 *
-		 * @param bool|null $exposed True when the web server serves them, null when unknown.
-		 */
-		$filtered = apply_filters( 'axle_trash_media_exposed', $exposed );
-
-		return null === $filtered ? null : (bool) $filtered;
+		return 200 === (int) wp_remote_retrieve_response_code( $response ) && false !== strpos( wp_remote_retrieve_body( $response ), self::PROBE_BODY );
 	}
 
 	/**
