@@ -132,7 +132,8 @@ final class Menus {
 
 		foreach ( (array) get_term_meta( $term_id ) as $key => $values ) {
 			foreach ( (array) $values as $value ) {
-				$meta[] = array( (string) $key, (string) maybe_serialize( $value ) );
+				// Already in its stored form: serialising it again would hand an array back as a string.
+				$meta[] = array( (string) $key, (string) $value );
 			}
 		}
 
@@ -307,7 +308,7 @@ final class Menus {
 
 		foreach ( (array) ( $data['meta'] ?? array() ) as $pair ) {
 			if ( is_array( $pair ) && isset( $pair[0], $pair[1] ) ) {
-				add_term_meta( $term_id, (string) $pair[0], maybe_unserialize( (string) $pair[1] ) );
+				add_term_meta( $term_id, (string) $pair[0], wp_slash( maybe_unserialize( (string) $pair[1] ) ) );
 			}
 		}
 
