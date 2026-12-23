@@ -23,12 +23,13 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 * Templates, template parts, patterns (synced or not) and navigation menus deleted in the Site Editor.
 * Font families, with their faces and their files on disk.
 * Classic menus deleted in Appearance > Menus, with their items and theme locations.
+* Widgets removed for good from a widget area or from Inactive widgets, with their settings, their area and their place in it.
 * Media files, when you switch them on in the settings: the original and every generated size wait in a folder inside uploads.
 * Users deleted with "Delete all content": the account's profile and meta (not its password), and every post, custom post and attachment that WordPress would have deleted for good. Upload files stay where they are.
 
 **The Trash screen (Tools > Trash):**
 
-* Views for Site Editor, Fonts, Menus, Media and Users, with counts.
+* Views for Site Editor, Fonts, Menus, Widgets, Media and Users, with counts.
 * Who deleted each item and when, and what still uses it: "Used in 34 posts" for a pattern, "Used by 12 pages" for a template.
 * Restore, Delete permanently (with a confirm step), bulk actions and Empty the trash.
 * If a newer template took the same name, Restore offers to move the newer one to the trash.
@@ -36,7 +37,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 
 **Only what you could have deleted:**
 
-Each kind checks its own capability, item by item. Templates, parts, menus and fonts need `edit_theme_options`. Patterns follow the usual delete rule. Users need `delete_users`, and restoring one also needs `create_users`. Nobody sees, counts or restores an item they could not have deleted.
+Each kind checks its own capability, item by item. Templates, parts, menus, widgets and fonts need `edit_theme_options`. Patterns follow the usual delete rule. Users need `delete_users`, and restoring one also needs `create_users`. Nobody sees, counts or restores an item they could not have deleted.
 
 **Retention:**
 
@@ -109,7 +110,11 @@ No. The password hash is not saved. A restored user gets a new random password a
 
 = Who can see the trash? =
 
-Only people who could have deleted the item. Templates, template parts, navigation menus and fonts need the right to edit the theme. A pattern follows the usual rule for deleting that pattern (including its published or private state). Users need the right to delete users, and restoring one also needs the right to add users. Nothing about other items is shown, counted or returned, in the list, the counts or REST. WP-CLI runs with full rights and sees everything.
+Only people who could have deleted the item. Templates, template parts, navigation menus, widgets and fonts need the right to edit the theme. A pattern follows the usual rule for deleting that pattern (including its published or private state). Users need the right to delete users, and restoring one also needs the right to add users. Nothing about other items is shown, counted or returned, in the list, the counts or REST. WP-CLI runs with full rights and sees everything.
+
+= Does it keep widgets removed with WP-CLI? =
+
+No. `wp widget delete` does not tell plugins about the widget it removes, so there is nothing to catch. Changing themes moves widgets to Inactive widgets without deleting them, so there is nothing to restore there either.
 
 = Does it keep my deleted posts and pages? =
 
