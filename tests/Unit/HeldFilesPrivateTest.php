@@ -9,6 +9,7 @@ namespace AryanX\Axle\Trash\Tests\Unit;
 
 use AryanX\Axle\Trash\Health\SiteHealth;
 use AryanX\Axle\Trash\Media;
+use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 
 /**
@@ -59,5 +60,17 @@ final class HeldFilesPrivateTest extends TestCase {
 		$this->options['axle_trash_settings'] = array( 'kinds' => array( 'template', 'media' ) );
 		$tests                                = $health->add_test( array() );
 		$this->assertSame( 'axle-trash-media-private', $tests['async']['axle-trash-media-private']['test'] );
+	}
+
+	public function test_the_exposed_filter_decides_when_the_site_cannot_ask_itself(): void {
+		$this->uploads( '' );
+		Functions\when( 'WP_Filesystem' )->justReturn( false );
+		Functions\when( 'untrailingslashit' )->alias( fn( $path ) => rtrim( $path, '/' ) );
+
+		$this->assertNull( ( new Media() )->exposed() );
+
+		Filters\expectApplied( 'axle_trash_media_exposed' )->twice()->with( null )->andReturn( false, true );
+		$this->assertFalse( ( new Media() )->exposed() );
+		$this->assertTrue( ( new Media() )->exposed() );
 	}
 }
