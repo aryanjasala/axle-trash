@@ -462,9 +462,21 @@ final class Users {
 		$previous = (string) get_post_meta( $post->ID, '_wp_trash_meta_status', true );
 		$restore  = static fn ( $status ) => '' !== $previous ? $previous : $status;
 
+		// Core writes the content again on untrash. Without the right to post any HTML (WP-CLI, a site
+		// admin on multisite) kses would cut embeds and scripts out of what was stored.
+		$kses = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+
+		if ( $kses ) {
+			kses_remove_filters();
+		}
+
 		add_filter( 'wp_untrash_post_status', $restore );
 		wp_untrash_post( $post->ID );
 		remove_filter( 'wp_untrash_post_status', $restore );
+
+		if ( $kses ) {
+			kses_init_filters();
+		}
 	}
 
 	/**
