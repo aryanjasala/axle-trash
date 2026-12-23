@@ -11,17 +11,20 @@ WordPress deletes these for good, with no trash. Axle Trash catches the delete (
 | Pattern | `wp_block` | `delete_post` on that pattern |
 | Navigation menu | `wp_navigation` | `edit_theme_options` |
 | Font | `wp_font_family`, `wp_font_face` (a family's faces travel with it) | `edit_theme_options` |
+| Classic menu | a snapshot of the menu, its items, term meta, theme locations and the top-level pages setting | `edit_theme_options` |
 | User | an account snapshot, plus everything deleted with it | `delete_users` |
 
 A person only ever sees, counts, restores or deletes items they could have deleted. Everything else looks as if it does not exist.
 
 Deleting a user with "Delete all content" parks the account (the `wp_users` row without its password hash and activation key, and all user meta except `session_tokens` and `_application_passwords`) and every post, page, custom post and attachment that core would have deleted for good. Attachment files stay on disk. Posts and pages that core sends to its own trash stay there, linked to the snapshot. Restore puts the user back with the same ID, login and email (refused with the reason if either now belongs to someone else), their meta, and the content. The old password was never kept, so the account comes back with a new random password and the person who restored it sees a notice with a "Send a password reset link" button. Nothing is emailed until they press it. Restoring a user whose role you could not give to someone is refused. "Attribute all content to" parks the account too, and remembers which posts moved to the other person. Restoring the account hands those posts back, but only the ones that are still owned by that person and were not edited since. The rest stay where they are and the notice says how many. Turn it off with the `axle_trash_return_content` filter.
 
+Deleting a classic menu in Appearance > Menus or the Customizer parks the menu with its items. Restore brings it back with the same term ID and the same items, and puts it back in its theme locations when nothing else took them. Removing one item from a menu is core's plain delete. Widgets are not parked.
+
 Not handled: network-level user deletion and site deletion on multisite. On multisite the trash works per site.
 
 ## The Trash screen
 
-Tools > Trash. Views: All, Site Editor, Fonts, Users, each with a count of what you may see. Each row shows what it is, who deleted it, when, and what still points at it ("Used in 34 posts" counts `wp:block` references in posts you can edit; "Not found in posts" means no post you can edit uses it, and theme template files are not scanned). A page of rows is read with one scan of your posts, and the list is read once per request, so the screen stays fast after a big clean-up. Restore, Delete permanently (with a confirm step), bulk actions and Empty the trash. When a newer template or part took the same name, Restore offers "Restore and move the current one to the trash".
+Tools > Trash. Views: All, Site Editor, Fonts, Menus, Users, each with a count of what you may see. Each row shows what it is, who deleted it, when, and what still points at it ("Used in 34 posts" counts `wp:block` references in posts you can edit; "Not found in posts" means no post you can edit uses it, and theme template files are not scanned). A page of rows is read with one scan of your posts, and the list is read once per request, so the screen stays fast after a big clean-up. Restore, Delete permanently (with a confirm step), bulk actions and Empty the trash. When a newer template or part took the same name, Restore offers "Restore and move the current one to the trash".
 
 In the Site Editor and the block editor, a successful delete shows "Moved to the Axle trash" with Undo. After Users > Delete, the notice says "Moved to Tools > Trash" with an Undo link.
 
@@ -33,11 +36,12 @@ Items stay for 30 days. A daily job (`axle_trash_purge`) deletes older ones for 
 
 | Hook | Type | Arguments | Use |
 | --- | --- | --- | --- |
-| `axle_trash_kinds` | filter | `string[] $kinds` | Kinds that are kept: `template`, `template_part`, `pattern`, `navigation`, `font`, `user` |
+| `axle_trash_kinds` | filter | `string[] $kinds` | Kinds that are kept: `template`, `template_part`, `pattern`, `navigation`, `font`, `menu`, `user` |
 | `axle_trash_retention_days` | filter | `int $days` | Days before the daily job deletes an item. Clamped to 1 to 3650 |
 | `axle_trash_capability` | filter | `string $cap, string $kind` | Capability for a kind. `delete_post` is checked against the item |
 | `axle_trash_can` | filter | `bool $allowed, WP_Post $post, string $kind, int $user_id` | Final say on whether a person may see and act on an item |
 | `axle_trash_park` | filter | `bool $park, WP_Post $post, string $kind` | Return false to let core delete one item for good |
+| `axle_trash_park_menu` | filter | `bool $park, WP_Term $term` | Return false to let one classic menu be deleted as before |
 | `axle_trash_park_user` | filter | `bool $park, int $user_id` | Return false to let one user be deleted as before |
 | `axle_trash_return_content` | filter | `bool $return, int $snapshot_id, int $user_id` | Return false to leave attributed content where it is when an account is restored |
 | `axle_trash_moved_limit` | filter | `int $limit, int $user_id` | Most posts remembered for one "Attribute all content to". Default 200000, clamped to 0 to 1000000 |
@@ -50,6 +54,7 @@ Items stay for 30 days. A daily job (`axle_trash_purge`) deletes older ones for 
 | `axle_trash_restored` | action | `int $id, string $kind, ?WP_Post $post, bool $replaced` | An item came back. For a user, `$id` is the user's ID and `$post` is null |
 | `axle_trash_deleted` | action | `int $id, string $kind, WP_Post $post` | An item was deleted for good |
 | `axle_trash_user_parked` | action | `int $snapshot, WP_User $user, bool $content` | A user account was saved just before core deleted it |
+| `axle_trash_menu_parked` | action | `int $snapshot, WP_Term $term, int $items` | A classic menu was saved just before core deleted it |
 | `axle_trash_content_returned` | action | `int $user_id, int $moved, int $skipped` | A restored account got its attributed content back. `$skipped` stayed where it was |
 | `axle_trash_purged` | action | `int $deleted` | The daily job finished a batch |
 

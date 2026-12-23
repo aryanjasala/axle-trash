@@ -51,7 +51,7 @@ final class Settings {
 		/**
 		 * Filters the kinds the trash keeps.
 		 *
-		 * @param string[] $kinds Kind keys: template, template_part, pattern, navigation, font, user.
+		 * @param string[] $kinds Kind keys: template, template_part, pattern, navigation, font, menu, user.
 		 */
 		$filtered = (array) apply_filters( 'axle_trash_kinds', self::saved()['kinds'] );
 

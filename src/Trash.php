@@ -69,13 +69,28 @@ final class Trash {
 		 * Fires after an item is parked in the trash.
 		 *
 		 * @param int      $post_id The post ID, which stays the same.
-		 * @param string   $kind    Kind key, or `user_content` for something a deleted user owned.
+		 * @param string   $kind    Kind key, or `user_content` for something a deleted user owned, `menu_item` for an item of a deleted classic menu.
 		 * @param \WP_Post $post    The post as it was before parking.
 		 * @param int      $batch   The snapshot or font family it travels with, or zero.
 		 */
-		do_action( 'axle_trash_parked', $post->ID, $batch > 0 && 'wp_font_face' !== $post->post_type ? 'user_content' : Kinds::for_post_type( $post->post_type ), $post, $batch );
+		do_action( 'axle_trash_parked', $post->ID, $this->parked_kind( $post, $batch ), $post, $batch );
 
 		return true;
+	}
+
+	/**
+	 * The kind reported when a post is parked.
+	 *
+	 * @param \WP_Post $post  The post.
+	 * @param int      $batch The snapshot or font family it travels with, or zero.
+	 * @return string
+	 */
+	private function parked_kind( \WP_Post $post, int $batch ): string {
+		if ( $batch > 0 && 'nav_menu_item' === $post->post_type ) {
+			return 'menu_item';
+		}
+
+		return $batch > 0 && 'wp_font_face' !== $post->post_type ? 'user_content' : Kinds::for_post_type( $post->post_type );
 	}
 
 	/**
@@ -94,6 +109,10 @@ final class Trash {
 
 		if ( Status::SNAPSHOT === $post->post_type ) {
 			return ( new Users() )->restore( $id );
+		}
+
+		if ( Status::MENU === $post->post_type ) {
+			return ( new Menus( $this ) )->restore( $id );
 		}
 
 		if ( 'wp_font_face' === $post->post_type && $post->post_parent > 0 && Status::STATUS === get_post_status( $post->post_parent ) ) {
@@ -228,7 +247,7 @@ final class Trash {
 			return new \WP_Error( 'axle_trash_missing', $this->message( 'missing' ), array( 'status' => 404 ) );
 		}
 
-		$kind = Status::SNAPSHOT === $post->post_type ? Kinds::USER : Kinds::for_post_type( $post->post_type );
+		$kind = Kinds::for_post_type( $post->post_type );
 
 		foreach ( $this->batch_members( $id, $limit ) as $member ) {
 			if ( Status::STATUS === $member->post_status ) {

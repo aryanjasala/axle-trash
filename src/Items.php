@@ -547,6 +547,11 @@ final class Items {
 			$summary = ( new Users() )->summary( $post->ID );
 			$title   = '' !== $summary['name'] ? $summary['name'] : $summary['login'];
 			$details = $summary['login'];
+		} elseif ( Status::MENU === $post->post_type ) {
+			$summary = ( new Menus( new Trash() ) )->summary( $post->ID );
+			$title   = '' !== $summary['name'] ? $summary['name'] : $title;
+			/* translators: %s: a number of menu items. */
+			$details = sprintf( _n( '%s item', '%s items', $summary['items'], 'axle-trash' ), number_format_i18n( $summary['items'] ) );
 		} elseif ( 'wp_font_face' === $post->post_type ) {
 			$family = $post->post_parent > 0 ? get_post( $post->post_parent ) : null;
 			$title  = $family instanceof \WP_Post ? $family->post_title . ' ' . $title : $title;
