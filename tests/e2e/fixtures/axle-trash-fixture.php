@@ -29,3 +29,22 @@ add_action(
 		);
 	}
 );
+
+// A site rule that denies `delete_post` on chosen items. It is only added while the option holds a
+// list of post IDs, so every other spec runs with no `map_meta_cap` filter and keeps the fast list.
+$axle_trash_denied = get_option( 'axle_trash_test_deny' );
+
+if ( is_array( $axle_trash_denied ) && array() !== $axle_trash_denied ) {
+	add_filter(
+		'map_meta_cap',
+		static function ( $caps, $cap, $user_id, $args ) use ( $axle_trash_denied ) {
+			if ( 'delete_post' === $cap && isset( $args[0] ) && in_array( (int) $args[0], array_map( 'intval', $axle_trash_denied ), true ) ) {
+				return array( 'do_not_allow' );
+			}
+
+			return $caps;
+		},
+		10,
+		4
+	);
+}

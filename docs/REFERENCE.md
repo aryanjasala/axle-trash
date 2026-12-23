@@ -46,7 +46,7 @@ Items stay for 30 days. A daily job (`axle_trash_purge`) deletes older ones for 
 | --- | --- | --- | --- |
 | `axle_trash_kinds` | filter | `string[] $kinds` | Kinds that are kept: `template`, `template_part`, `pattern`, `navigation`, `font`, `menu`, `widget`, `media`, `user` |
 | `axle_trash_retention_days` | filter | `int $days` | Days before the daily job deletes an item. Clamped to 1 to 3650 |
-| `axle_trash_capability` | filter | `string $cap, string $kind` | Capability for a kind. `delete_post` is checked against the item |
+| `axle_trash_capability` | filter | `string $cap, string $kind` | Capability for a kind. Checked in addition to the item's own `delete_post`, so it can narrow who may act, never widen it |
 | `axle_trash_can` | filter | `bool $allowed, WP_Post $post, string $kind, int $user_id` | Final say on whether a person may see and act on an item |
 | `axle_trash_park` | filter | `bool $park, WP_Post $post, string $kind` | Return false to let core delete one item for good |
 | `axle_trash_park_menu` | filter | `bool $park, WP_Term $term` | Return false to let one classic menu be deleted as before |
@@ -58,7 +58,7 @@ Items stay for 30 days. A daily job (`axle_trash_purge`) deletes older ones for 
 | `axle_trash_moved_limit` | filter | `int $limit, int $user_id` | Most posts remembered for one "Attribute all content to". Default 200000, clamped to 0 to 1000000 |
 | `axle_trash_user_meta_skip` | filter | `string[] $keys` | User meta left out of snapshots. Default `session_tokens` |
 | `axle_trash_settings_capability` | filter | `string $cap` | Who changes the settings. Default `manage_options` |
-| `axle_trash_messages` | filter | `array $messages` | Texts for missing item, conflict and font parent |
+| `axle_trash_messages` | filter | `array $messages` | Texts for missing item, conflict, refused conflict and font parent |
 | `axle_trash_notice` | filter | `string $text, string $done` | The result notice on the screen |
 | `axle_trash_editor_strings` | filter | `array $strings` | The snackbar words |
 | `axle_trash_parked` | action | `int $id, string $kind, WP_Post $post, int $batch` | An item was parked. `$kind` is `user_content` for what a deleted user owned |
@@ -91,7 +91,7 @@ WP-CLI runs with full rights, so it lists every item. `delete` and `empty` stop 
 
 ## REST API
 
-`POST /wp-json/axle-trash/v1/items/{id}/restore` with optional `replace` (boolean). The permission is the item's own capability, and the request needs a valid REST nonce or an application password. Restoring a deleted user adds `user_id` and `password_reset_required: true` to the response, and sends nothing. A successful `DELETE` on `/wp/v2/blocks`, `/templates`, `/template-parts`, `/navigation` and `/font-families` carries `axle_trash: { id, kind, restore }` in its response when the item was parked.
+`POST /wp-json/axle-trash/v1/items/{id}/restore` with optional `replace` (boolean). The permission is the item's own `delete_post` check plus the kind's capability. With `replace`, the person also needs `delete_post` on the live item that gets moved to the trash, or the answer is 403 (`axle_trash_conflict_denied`). The request needs a valid REST nonce or an application password. Restoring a deleted user adds `user_id` and `password_reset_required: true` to the response, and sends nothing. A successful `DELETE` on `/wp/v2/blocks`, `/templates`, `/template-parts`, `/navigation` and `/font-families` carries `axle_trash: { id, kind, restore }` in its response when the item was parked.
 
 ## Privacy
 

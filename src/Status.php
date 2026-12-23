@@ -105,6 +105,8 @@ final class Status implements Service {
 				'supports'            => array( 'title' ),
 				'can_export'          => false,
 				'delete_with_user'    => false,
+				'map_meta_cap'        => true,
+				'capabilities'        => self::capabilities( 'edit_theme_options' ),
 			)
 		);
 
@@ -122,6 +124,8 @@ final class Status implements Service {
 				'supports'            => array( 'title' ),
 				'can_export'          => false,
 				'delete_with_user'    => false,
+				'map_meta_cap'        => true,
+				'capabilities'        => self::capabilities( 'edit_theme_options' ),
 			)
 		);
 
@@ -139,7 +143,34 @@ final class Status implements Service {
 				'supports'            => array( 'title' ),
 				'can_export'          => false,
 				'delete_with_user'    => false,
+				'map_meta_cap'        => true,
+				'capabilities'        => self::capabilities( 'delete_users' ),
 			)
 		);
+	}
+
+	/**
+	 * The capabilities of a snapshot type, all mapped to one. With `map_meta_cap` on, core's
+	 * `delete_post` check on a snapshot reduces to this capability and any site rule on top.
+	 *
+	 * @param string $cap The capability that stands for the snapshot.
+	 * @return array<string, string>
+	 */
+	private static function capabilities( string $cap ): array {
+		$keys = array(
+			'create_posts',
+			'delete_posts',
+			'delete_others_posts',
+			'delete_private_posts',
+			'delete_published_posts',
+			'edit_posts',
+			'edit_others_posts',
+			'edit_private_posts',
+			'edit_published_posts',
+			'publish_posts',
+			'read_private_posts',
+		);
+
+		return array_fill_keys( $keys, $cap );
 	}
 }

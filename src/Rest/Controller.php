@@ -16,7 +16,7 @@ use AryanX\Axle\Trash\Users;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * POST /axle-trash/v1/items/{id}/restore. The check is the item's own capability. Core's REST
+ * POST /axle-trash/v1/items/{id}/restore. The check is the item's own delete check plus its kind's capability. Core's REST
  * nonce (or an application password) authenticates the caller; the permission callback decides.
  */
 final class Controller implements Service {
@@ -73,7 +73,10 @@ final class Controller implements Service {
 	}
 
 	/**
-	 * Whether the person may restore this item. A missing item answers the same way as a forbidden one.
+	 * Whether the person may restore this item. Two checks: the item's own delete check plus its
+	 * kind's capability, and, for a restore that replaces a newer item, the right to move that item
+	 * to the trash. A missing item answers the same way as a forbidden one. Trash::restore() makes
+	 * the second check again, for every caller.
 	 *
 	 * @param \WP_REST_Request $request The request.
 	 * @return bool|\WP_Error
@@ -82,6 +85,12 @@ final class Controller implements Service {
 		$post = get_post( (int) $request->get_param( 'id' ) );
 
 		if ( $post instanceof \WP_Post && Status::STATUS === $post->post_status && Items::can( $post ) ) {
+			$conflict = (bool) $request->get_param( 'replace' ) ? $this->trash->conflict( $post ) : null;
+
+			if ( $conflict instanceof \WP_Post && ! Items::can_replace( $conflict ) ) {
+				return new \WP_Error( 'axle_trash_conflict_denied', $this->trash->message( 'conflict_denied' ), array( 'status' => 403 ) );
+			}
+
 			return true;
 		}
 

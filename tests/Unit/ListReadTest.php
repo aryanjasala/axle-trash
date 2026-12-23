@@ -84,6 +84,11 @@ final class ListReadTest extends TestCase {
 		$GLOBALS['wpdb'] = $this->db;
 		$this->caps      = array();
 
+		// The checked list is kept per request; each test is its own request.
+		$memo = new \ReflectionProperty( Items::class, 'memo' );
+		$memo->setAccessible( true );
+		$memo->setValue( null, array() );
+
 		Functions\when( 'wp_cache_get_last_changed' )->justReturn( '1' );
 		Functions\when( 'wp_cache_get' )->justReturn( false );
 		Functions\when( 'wp_cache_set' )->justReturn( true );
@@ -91,16 +96,7 @@ final class ListReadTest extends TestCase {
 		Functions\when( 'user_can' )->alias( fn ( $user, $cap ) => 'delete_post' === $cap || in_array( $cap, $this->caps, true ) );
 		Functions\when( 'current_user_can' )->alias( fn ( $cap ) => in_array( $cap, $this->caps, true ) );
 		Functions\when( 'has_filter' )->justReturn( false );
-		Functions\when( 'get_post_type_object' )->justReturn(
-			new \WP_Post_Type(
-				array(
-					'delete_posts'           => 'delete_posts',
-					'delete_others_posts'    => 'delete_others_posts',
-					'delete_published_posts' => 'delete_published_posts',
-					'delete_private_posts'   => 'delete_private_posts',
-				)
-			)
-		);
+		$this->stub_post_types();
 		Functions\when( '_n' )->alias( static fn ( $one, $many, $n ) => 1 === $n ? $one : $many );
 		Functions\when( 'number_format_i18n' )->alias( static fn ( $n ) => (string) $n );
 	}
@@ -147,5 +143,88 @@ final class ListReadTest extends TestCase {
 		Items::visible();
 
 		$this->assertSame( 1, $calls );
+	}
+
+	/**
+	 * Gives the person every capability, denies `delete_post` on template 21 as a site rule would,
+	 * and has the checked pass find templates 20 and 21.
+	 *
+	 * @return int[] The IDs the checked pass was asked about, filled in as it runs.
+	 */
+	private function templates_with_a_denied_one(): array {
+		$this->caps = array( 'edit_theme_options', 'delete_users', 'delete_posts', 'delete_others_posts', 'delete_published_posts', 'delete_private_posts' );
+		Functions\when( 'user_can' )->alias( fn ( $user, $cap, $id = 0 ) => 'delete_post' === $cap ? 21 !== $id : in_array( $cap, $this->caps, true ) );
+		Functions\when( 'get_post_meta' )->justReturn( '' );
+		Functions\when( 'get_posts' )->justReturn(
+			array(
+				new \WP_Post( array( 'ID' => 21, 'post_type' => 'wp_template', 'post_status' => Status::STATUS ) ),
+				new \WP_Post( array( 'ID' => 20, 'post_type' => 'wp_template', 'post_status' => Status::STATUS ) ),
+			)
+		);
+
+		return array();
+	}
+
+	public function test_a_map_meta_cap_rule_hides_a_denied_template_from_the_list_and_the_counts(): void {
+		Functions\when( 'has_filter' )->alias( static fn ( $hook ) => 'map_meta_cap' === $hook );
+		$this->templates_with_a_denied_one();
+
+		$page = Items::page( '', 1, 20 );
+
+		$this->assertSame( array( 20 ), array_map( static fn ( \WP_Post $post ) => $post->ID, $page['posts'] ) );
+		$this->assertSame( 1, $page['total'] );
+		$this->assertSame( 1, Items::counts()['all'] );
+		$this->assertSame( 0, $this->db->scans );
+		$this->assertSame( 0, $this->db->grouped );
+	}
+
+	public function test_a_site_callback_on_user_has_cap_does_the_same(): void {
+		$GLOBALS['wp_filter']['user_has_cap'] = (object) array( 'callbacks' => array( 10 => array( 'some_site_rule' => array( 'function' => 'some_site_rule', 'accepted_args' => 4 ) ) ) );
+		$this->templates_with_a_denied_one();
+
+		try {
+			$this->assertSame( 1, Items::counts()['all'] );
+			$this->assertSame( 0, $this->db->grouped );
+		} finally {
+			unset( $GLOBALS['wp_filter']['user_has_cap'] );
+		}
+	}
+
+	public function test_core_own_user_has_cap_callbacks_keep_the_fast_path(): void {
+		$core = array();
+
+		foreach ( array( 'wp_maybe_grant_install_languages_cap', 'wp_maybe_grant_resume_extensions_caps', 'wp_maybe_grant_site_health_caps' ) as $name ) {
+			$core[ $name ] = array( 'function' => $name, 'accepted_args' => 1 );
+		}
+
+		$GLOBALS['wp_filter']['user_has_cap'] = (object) array( 'callbacks' => array( 10 => $core ) );
+		$this->templates_with_a_denied_one();
+		Functions\expect( 'get_posts' )->never();
+
+		try {
+			$this->assertSame( 6, Items::counts()['all'] );
+			$this->assertSame( 1, $this->db->grouped );
+		} finally {
+			unset( $GLOBALS['wp_filter']['user_has_cap'] );
+		}
+	}
+
+	public function test_wp_cli_stays_on_the_fast_path_with_a_rule_in_place(): void {
+		Functions\when( 'has_filter' )->alias( static fn ( $hook ) => 'map_meta_cap' === $hook );
+		$this->templates_with_a_denied_one();
+		Functions\expect( 'get_posts' )->never();
+
+		$this->assertSame( 6, Items::counts( false )['all'] );
+	}
+
+	public function test_a_type_that_is_not_registered_does_not_hide_the_other_types_of_its_kind(): void {
+		$this->caps = array( 'edit_theme_options', 'delete_posts', 'delete_others_posts', 'delete_published_posts', 'delete_private_posts' );
+		Functions\when( 'get_post_type_object' )->alias( fn ( $type ) => 'wp_font_face' === $type ? null : $this->post_type_object( (string) $type ) );
+		$this->db->ids = array( 31 );
+		Functions\when( 'get_post' )->justReturn( new \WP_Post( array( 'ID' => 31, 'post_type' => 'wp_font_family' ) ) );
+
+		Items::page( 'fonts', 1, 20 );
+
+		$this->assertSame( array( 'wp_font_family' ), array_slice( $this->db->last, 1, 1 ) );
 	}
 }
