@@ -85,14 +85,6 @@ WP-CLI runs with full rights, so it lists every item. `delete` and `empty` stop 
 
 `POST /wp-json/axle-trash/v1/items/{id}/restore` with optional `replace` (boolean). The permission is the item's own capability, and the request needs a valid REST nonce or an application password. Restoring a deleted user adds `user_id` and `password_reset_required: true` to the response, and sends nothing. A successful `DELETE` on `/wp/v2/blocks`, `/templates`, `/template-parts`, `/navigation` and `/font-families` carries `axle_trash: { id, kind, restore }` in its response when the item was parked.
 
-## Abilities (WordPress 6.9+)
-
-| Ability | Annotations | Does |
-| --- | --- | --- |
-| `axle-trash/list-items` | readonly | Lists items you could have deleted, optionally by kind |
-| `axle-trash/restore-item` | not destructive | Restores one item by ID |
-| `axle-trash/delete-item` | destructive, idempotent | Deletes one item for good |
-
 ## Privacy
 
 Deleted accounts are kept for the retention period, so the plugin adds a suggested privacy policy paragraph, a personal data exporter and an eraser keyed by email. The eraser deletes the snapshot and the content parked with it. A user removed through core's personal data eraser is never parked.
