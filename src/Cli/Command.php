@@ -244,6 +244,10 @@ final class Command {
 			}
 		} while ( $gone > 0 );
 
+		if ( array() !== $skip ) {
+			\WP_CLI::error( sprintf( 'Deleted %d item(s). %d could not be deleted.', $count, count( $skip ) ) );
+		}
+
 		\WP_CLI::success( sprintf( 'Deleted %d item(s).', $count ) );
 	}
 
