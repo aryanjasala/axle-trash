@@ -272,7 +272,10 @@ final class Trash {
 			return $left;
 		}
 
-		$this->delete_post( $post );
+		if ( ! $this->delete_post( $post ) ) {
+			return new \WP_Error( 'axle_trash_delete_blocked', $this->message( 'delete_blocked' ), array( 'status' => 409 ) );
+		}
+
 		$this->flush( $post->post_type );
 
 		/**
@@ -292,9 +295,11 @@ final class Trash {
 	 * and core is kept from deleting whatever a newer upload now has at the old paths.
 	 *
 	 * @param \WP_Post $post The parked post.
+	 * @return bool False when something vetoed the delete. The held files are then left alone.
 	 */
-	private function delete_post( \WP_Post $post ): void {
-		$held = 'attachment' === $post->post_type && ( new Media() )->discard( $post->ID );
+	private function delete_post( \WP_Post $post ): bool {
+		$media = new Media();
+		$held  = 'attachment' === $post->post_type && array() !== $media->held( $post->ID );
 
 		if ( $held ) {
 			add_filter( 'wp_delete_file', '__return_empty_string', PHP_INT_MAX );
@@ -305,6 +310,16 @@ final class Trash {
 		if ( $held ) {
 			remove_filter( 'wp_delete_file', '__return_empty_string', PHP_INT_MAX );
 		}
+
+		if ( get_post( $post->ID ) instanceof \WP_Post ) {
+			return false;
+		}
+
+		if ( $held ) {
+			$media->discard( $post->ID );
+		}
+
+		return true;
 	}
 
 	/**
@@ -390,15 +405,16 @@ final class Trash {
 	 */
 	public function message( string $key ): string {
 		$messages = array(
-			'missing'       => __( 'That item is not in the trash any more.', 'axle-trash' ),
-			'conflict'      => __( 'A newer item with the same name exists. Restore it and move the current one to the trash, or cancel.', 'axle-trash' ),
-			'parent_parked' => __( 'Restore the font family first. This face belongs to it.', 'axle-trash' ),
+			'missing'        => __( 'That item is not in the trash any more.', 'axle-trash' ),
+			'conflict'       => __( 'A newer item with the same name exists. Restore it and move the current one to the trash, or cancel.', 'axle-trash' ),
+			'parent_parked'  => __( 'Restore the font family first. This face belongs to it.', 'axle-trash' ),
+			'delete_blocked' => __( 'Another plugin stopped the delete, so the item is still in the trash.', 'axle-trash' ),
 		);
 
 		/**
 		 * Filters the messages the trash shows when something cannot be done.
 		 *
-		 * @param array<string, string> $messages Keys: missing, conflict, parent_parked.
+		 * @param array<string, string> $messages Keys: missing, conflict, parent_parked, delete_blocked.
 		 */
 		$filtered = (array) apply_filters( 'axle_trash_messages', $messages );
 

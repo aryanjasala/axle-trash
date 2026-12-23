@@ -94,7 +94,11 @@ final class Retention implements Service {
 		foreach ( $due as $id ) {
 			$left = $this->trash->purge( (int) $id );
 
-			if ( is_int( $left ) && 0 === $left ) {
+			if ( is_wp_error( $left ) ) {
+				continue;
+			}
+
+			if ( 0 === $left ) {
 				++$deleted;
 			} else {
 				$more = true;
