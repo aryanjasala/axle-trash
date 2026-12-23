@@ -31,9 +31,37 @@ function axle_trash_uninstall_site(): void {
 		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_status = %s ORDER BY ID ASC LIMIT 100", 'axle_trash' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on uninstall.
 
 		foreach ( $ids as $id ) {
+			// Files an attachment held in the trash folder go with the folder. Core must not delete
+			// whatever a newer upload now has at the old paths.
+			$held = 'attachment' === get_post_type( (int) $id ) && '' !== (string) get_post_meta( (int) $id, '_axle_trash_files', true );
+
+			if ( $held ) {
+				add_filter( 'wp_delete_file', '__return_empty_string', PHP_INT_MAX );
+			}
+
 			wp_delete_post( (int) $id, true );
+
+			if ( $held ) {
+				remove_filter( 'wp_delete_file', '__return_empty_string', PHP_INT_MAX );
+			}
 		}
 	} while ( ! empty( $ids ) );
+
+	$axle_trash_uploads = wp_upload_dir( null, false );
+
+	if ( empty( $axle_trash_uploads['error'] ) && is_dir( $axle_trash_uploads['basedir'] . '/axle-trash' ) ) {
+		global $wp_filesystem;
+
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+
+		if ( empty( $wp_filesystem ) ) {
+			WP_Filesystem();
+		}
+
+		if ( ! empty( $wp_filesystem ) && 'direct' === $wp_filesystem->method ) {
+			$wp_filesystem->delete( $axle_trash_uploads['basedir'] . '/axle-trash', true );
+		}
+	}
 
 	delete_post_meta_by_key( '_axle_trash_batch' );
 	delete_post_meta_by_key( '_axle_trash_status' );
@@ -42,6 +70,7 @@ function axle_trash_uninstall_site(): void {
 	delete_post_meta_by_key( '_axle_trash_theme' );
 	delete_post_meta_by_key( '_axle_trash_user' );
 	delete_post_meta_by_key( '_axle_trash_email' );
+	delete_post_meta_by_key( '_axle_trash_files' );
 	delete_post_meta_by_key( '_axle_trash_moved' );
 	delete_post_meta_by_key( '_axle_trash_moved_n' );
 

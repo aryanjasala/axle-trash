@@ -44,8 +44,9 @@ final class KindsAndSettingsTest extends TestCase {
 		$this->assertSame( 'delete_users', Kinds::capability( 'user' ) );
 	}
 
-	public function test_every_kind_is_kept_by_default(): void {
-		$this->assertSame( array_keys( Kinds::all() ), Settings::kinds() );
+	public function test_every_kind_but_media_is_kept_by_default(): void {
+		$this->assertSame( array_values( array_diff( array_keys( Kinds::all() ), array( 'media' ) ) ), Settings::kinds() );
+		$this->assertFalse( Settings::keeps( 'media' ) );
 		$this->assertSame( 30, Settings::retention_days() );
 	}
 

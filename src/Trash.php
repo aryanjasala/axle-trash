@@ -119,6 +119,14 @@ final class Trash {
 			return new \WP_Error( 'axle_trash_parent_parked', $this->message( 'parent_parked' ), array( 'status' => 409 ) );
 		}
 
+		if ( 'attachment' === $post->post_type ) {
+			$back = ( new Media() )->release( $id );
+
+			if ( is_wp_error( $back ) ) {
+				return $back;
+			}
+		}
+
 		$conflict = $this->conflict( $post );
 
 		if ( $conflict instanceof \WP_Post ) {
@@ -251,7 +259,7 @@ final class Trash {
 
 		foreach ( $this->batch_members( $id, $limit ) as $member ) {
 			if ( Status::STATUS === $member->post_status ) {
-				wp_delete_post( $member->ID, true );
+				$this->delete_post( $member );
 			} else {
 				// Core's own trash keeps what it already had. It only loses its link to the snapshot.
 				delete_post_meta( $member->ID, Status::META_BATCH );
@@ -264,7 +272,7 @@ final class Trash {
 			return $left;
 		}
 
-		wp_delete_post( $id, true );
+		$this->delete_post( $post );
 		$this->flush( $post->post_type );
 
 		/**
@@ -277,6 +285,26 @@ final class Trash {
 		do_action( 'axle_trash_deleted', $id, $kind, $post );
 
 		return 0;
+	}
+
+	/**
+	 * Deletes a parked post for good. Files an attachment held in the trash folder go with it,
+	 * and core is kept from deleting whatever a newer upload now has at the old paths.
+	 *
+	 * @param \WP_Post $post The parked post.
+	 */
+	private function delete_post( \WP_Post $post ): void {
+		$held = 'attachment' === $post->post_type && ( new Media() )->discard( $post->ID );
+
+		if ( $held ) {
+			add_filter( 'wp_delete_file', '__return_empty_string', PHP_INT_MAX );
+		}
+
+		wp_delete_post( $post->ID, true );
+
+		if ( $held ) {
+			remove_filter( 'wp_delete_file', '__return_empty_string', PHP_INT_MAX );
+		}
 	}
 
 	/**

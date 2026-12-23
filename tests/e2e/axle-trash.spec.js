@@ -509,6 +509,28 @@ test.describe( 'Axle Trash', () => {
 		await expect( page.locator( '#the-list tr' ) ).toHaveCount( 3 );
 	} );
 
+	test( 'a deleted media file waits with its files moved aside, and comes back where it was', async ( { rest } ) => {
+		wp( 'option', 'update', 'axle_trash_settings', '{"kinds":["media"],"retention":30}', '--format=json' );
+		const id = Number( wpEval( '$d = wp_upload_dir(); wp_mkdir_p( $d["path"] ); $f = $d["path"] . "/axle-media-1.txt"; file_put_contents( $f, "keep me" ); echo wp_insert_attachment( array( "post_mime_type" => "text/plain", "post_title" => "Axle media", "post_status" => "inherit" ), $f );' ) );
+		const there = ( path ) => wpEval( `$d = wp_upload_dir(); echo file_exists( $d["basedir"] . "/${ path }" ) ? "yes" : "no";` );
+		const rel = wpEval( `echo get_post_meta( ${ id }, "_wp_attached_file", true );` );
+
+		wpEval( `wp_delete_attachment( ${ id }, true );` );
+		expect( seed.status( id ) ).toBe( 'axle_trash' );
+		expect( there( rel ) ).toBe( 'no' );
+		expect( there( `axle-trash/${ id }/${ rel }` ) ).toBe( 'yes' );
+
+		expect( ( await rest( 'POST', `/axle-trash/v1/items/${ id }/restore` ) ).status ).toBe( 200 );
+		expect( there( rel ) ).toBe( 'yes' );
+		expect( there( `axle-trash/${ id }/${ rel }` ) ).toBe( 'no' );
+	} );
+
+	test( 'a media file is not parked when the media kind is off', () => {
+		const id = Number( wpEval( '$d = wp_upload_dir(); wp_mkdir_p( $d["path"] ); $f = $d["path"] . "/axle-media-2.txt"; file_put_contents( $f, "bye" ); echo wp_insert_attachment( array( "post_mime_type" => "text/plain", "post_title" => "Axle media 2", "post_status" => "inherit" ), $f );' ) );
+		wpEval( `wp_delete_attachment( ${ id }, true );` );
+		expect( wpEval( `echo get_post( ${ id } ) ? "there" : "gone";` ) ).toBe( 'gone' );
+	} );
+
 	test( 'a pattern that was in core trash comes back out of it, so the daily trash job leaves it alone', async ( { rest } ) => {
 		const { pattern } = seed.patternWithPost( 'CORE-TRASH' );
 		wpEval( `wp_trash_post( ${ pattern } );` );
