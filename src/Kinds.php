@@ -177,8 +177,10 @@ final class Kinds {
 		/**
 		 * Filters the capability that decides who may see, restore and delete items of a kind.
 		 *
-		 * `delete_post` is checked against the item itself, like core checks a delete. Items a
-		 * person could not have deleted are never listed or counted for them.
+		 * Every kind also needs the item's own `delete_post` check, like core makes for a delete, so
+		 * this capability is checked in addition to it: it can narrow who may act, never widen it
+		 * past the item's rule. Items a person could not have deleted are never listed or counted
+		 * for them. Return `delete_post` to rely on the item's check alone.
 		 *
 		 * @param string $cap  Capability.
 		 * @param string $kind Kind key: template, template_part, pattern, navigation, font, menu, widget, media or user.

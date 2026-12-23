@@ -23,7 +23,9 @@ final class Items {
 	private static array $memo = array();
 
 	/**
-	 * Whether the person may see and act on an item. The check is the one core makes for a delete.
+	 * Whether the person may see and act on an item. Every kind needs the check core makes for a
+	 * delete, against the item itself. A kind whose capability is not `delete_post` needs that
+	 * capability as well, so the kind's capability can narrow the item's rule but never widen it.
 	 *
 	 * @param \WP_Post $post       The parked post.
 	 * @param int|null $user_id    The user. Null means the current user.
@@ -42,13 +44,13 @@ final class Items {
 
 		if ( $check_caps ) {
 			$cap     = Kinds::capability( $kind );
-			$allowed = 'delete_post' === $cap ? self::could_delete( $post, $user_id ) : user_can( $user_id, $cap );
+			$allowed = self::could_delete( $post, $user_id ) && ( 'delete_post' === $cap || user_can( $user_id, $cap ) );
 		}
 
 		/**
 		 * Filters whether a person may see, restore and delete one parked item.
 		 *
-		 * @param bool     $allowed Whether they may. Default: the kind's capability, checked against the item.
+		 * @param bool     $allowed Whether they may. Default: the item's own delete check, plus the kind's capability when that is a plain one.
 		 * @param \WP_Post $post    The parked post.
 		 * @param string   $kind    Kind key.
 		 * @param int      $user_id The user's ID. Zero for WP-CLI.
@@ -84,6 +86,11 @@ final class Items {
 		$was  = (string) get_post_meta( $post->ID, Status::META_STATUS, true );
 		$need = array();
 
+		// Core's trash remembers the status an item had before, and its map_meta_cap() reads that one.
+		if ( 'trash' === $was ) {
+			$was = (string) get_post_meta( $post->ID, '_wp_trash_meta_status', true );
+		}
+
 		// The same steps as core's map_meta_cap() for `delete_post`, with the status the post had.
 		if ( $user_id > 0 && (int) $post->post_author === $user_id ) {
 			$need[] = in_array( $was, array( 'publish', 'future' ), true ) ? (string) $caps->delete_published_posts : (string) $caps->delete_posts;
@@ -112,6 +119,31 @@ final class Items {
 	}
 
 	/**
+	 * Whether the person may move a live item to the trash, as a restore with "replace" does to the
+	 * newer item that holds the name. The item has its real status, so core's own check is the right one.
+	 *
+	 * @param \WP_Post $live    The live post.
+	 * @param int|null $user_id The user. Null means the current user.
+	 * @return bool
+	 */
+	public static function can_replace( \WP_Post $live, ?int $user_id = null ): bool {
+		$kind = Kinds::for_post_type( $live->post_type );
+
+		if ( '' === $kind ) {
+			return false;
+		}
+
+		$user_id = null === $user_id ? get_current_user_id() : $user_id;
+		$cap     = Kinds::capability( $kind );
+
+		if ( 'delete_post' !== $cap && ! user_can( $user_id, $cap ) ) {
+			return false;
+		}
+
+		return user_can( $user_id, 'delete_post', $live->ID );
+	}
+
+	/**
 	 * Whether the person could see anything in the trash at all. Decides the menu item.
 	 *
 	 * @return bool
@@ -128,37 +160,35 @@ final class Items {
 	}
 
 	/**
-	 * How the person's rights reach each kind: `all` (every item of the kind), `none` or `item`
-	 * (decided one item at a time). Items of an `item` kind and any `axle_trash_can` filter make
-	 * the list a per-item pass, which runs once per request.
+	 * How the person's rights reach each post type: `all` (every item of the type), `none` or `item`
+	 * (decided one item at a time). Items of an `item` type, an `axle_trash_can` filter and any site
+	 * rule on `map_meta_cap` or `user_has_cap` make the list a per-item pass, which runs once per request.
 	 *
 	 * @param int  $uid        The user.
 	 * @param bool $check_caps False for WP-CLI.
 	 * @return array{fast: bool, types: string[]} `fast` is true when SQL alone can list and count; `types` are the post types the person may see then.
 	 */
 	private static function plan( int $uid, bool $check_caps ): array {
-		$fast  = ! has_filter( 'axle_trash_can' );
+		$fast  = ! has_filter( 'axle_trash_can' ) && ! ( $check_caps && self::has_item_rules() );
 		$types = array();
 
 		foreach ( Kinds::all() as $key => $kind ) {
-			$mode = 'all';
+			$cap = $check_caps ? Kinds::capability( (string) $key ) : '';
 
-			if ( $check_caps ) {
-				$cap = Kinds::capability( (string) $key );
+			foreach ( $kind['types'] as $type ) {
+				$mode = 'all';
 
-				if ( 'delete_post' !== $cap ) {
-					$mode = user_can( $uid, $cap ) ? 'all' : 'none';
-				} else {
-					$mode = self::pattern_mode( (string) $kind['types'][0], $uid );
+				if ( $check_caps ) {
+					$mode = 'delete_post' !== $cap && ! user_can( $uid, $cap ) ? 'none' : self::type_mode( (string) $type, $uid );
 				}
-			}
 
-			if ( 'item' === $mode ) {
-				$fast = false;
-			}
+				if ( 'item' === $mode ) {
+					$fast = false;
+				}
 
-			if ( 'none' !== $mode ) {
-				$types = array_merge( $types, $kind['types'] );
+				if ( 'none' !== $mode ) {
+					$types[] = (string) $type;
+				}
 			}
 		}
 
@@ -169,13 +199,44 @@ final class Items {
 	}
 
 	/**
+	 * Whether a site hooks the per-item capability checks, so a whole-type answer from SQL could show an item the person may not delete.
+	 * Core's own callbacks on `user_has_cap` grant site-wide capabilities and do not count.
+	 *
+	 * @return bool
+	 */
+	private static function has_item_rules(): bool {
+		if ( has_filter( 'map_meta_cap' ) ) {
+			return true;
+		}
+
+		$hook = $GLOBALS['wp_filter']['user_has_cap'] ?? null;
+		$core = array( 'wp_maybe_grant_install_languages_cap', 'wp_maybe_grant_resume_extensions_caps', 'wp_maybe_grant_site_health_caps' );
+
+		if ( ! is_object( $hook ) || ! isset( $hook->callbacks ) ) {
+			return false;
+		}
+
+		foreach ( (array) $hook->callbacks as $callbacks ) {
+			foreach ( (array) $callbacks as $callback ) {
+				$function = is_array( $callback ) ? ( $callback['function'] ?? null ) : null;
+
+				if ( ! is_string( $function ) || ! in_array( $function, $core, true ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Whether a person may delete every post of a type (`all`), none (`none`) or it depends on the post (`item`).
 	 *
 	 * @param string $type Post type.
 	 * @param int    $uid  The user.
 	 * @return string
 	 */
-	private static function pattern_mode( string $type, int $uid ): string {
+	private static function type_mode( string $type, int $uid ): string {
 		$object = get_post_type_object( $type );
 
 		if ( ! $object instanceof \WP_Post_Type ) {

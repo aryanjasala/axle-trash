@@ -632,6 +632,7 @@ final class Page implements Service {
 			'axle_trash_user_exists'      => __( 'Someone else has this user ID now, so the account cannot come back with it.', 'axle-trash' ),
 			'axle_trash_login_taken'      => __( 'The username now belongs to someone else, so the account cannot come back.', 'axle-trash' ),
 			'axle_trash_email_taken'      => __( 'The email address now belongs to someone else, so the account cannot come back.', 'axle-trash' ),
+			'axle_trash_conflict_denied'  => $this->trash->message( 'conflict_denied' ),
 			'axle_trash_parent_parked'    => $this->trash->message( 'parent_parked' ),
 			'axle_trash_user_data'        => __( 'This snapshot has no saved account, so it cannot be restored.', 'axle-trash' ),
 			'axle_trash_media_file_taken' => __( 'A newer file already uses the name of this file, so it cannot come back. Delete or rename the newer file first.', 'axle-trash' ),
@@ -675,9 +676,18 @@ final class Page implements Service {
 			$posts = Items::visible();
 		}
 
-		if ( 'conflict' === $this->confirming && array() !== $posts && ! $this->trash->conflict( $posts[0] ) instanceof \WP_Post ) {
-			// No newer item holds the name (any more), so plain Restore works.
-			return;
+		if ( 'conflict' === $this->confirming && array() !== $posts ) {
+			$live = $this->trash->conflict( $posts[0] );
+
+			if ( ! $live instanceof \WP_Post ) {
+				// No newer item holds the name (any more), so plain Restore works.
+				return;
+			}
+
+			if ( ! Items::can_replace( $live ) ) {
+				echo '<div class="notice notice-warning inline"><p>' . esc_html( $this->trash->message( 'conflict_denied' ) ) . '</p></div>';
+				return;
+			}
 		}
 
 		if ( array() === $posts ) {

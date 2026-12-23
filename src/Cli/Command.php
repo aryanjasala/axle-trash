@@ -135,7 +135,7 @@ final class Command {
 			$reset = ( new Users() )->needs_reset( $id );
 			$owner = ( new Users() )->summary( $id )['id'];
 
-			$result = $this->trash->restore( $id, (bool) $replace );
+			$result = $this->trash->restore( $id, (bool) $replace, false );
 
 			if ( is_wp_error( $result ) ) {
 				\WP_CLI::warning( sprintf( '%d: %s', $id, $result->get_error_message() ) );

@@ -39,16 +39,7 @@ final class AccessTest extends TestCase {
 		Functions\when( 'user_can' )->alias( fn ( $user, $cap, $id = 0 ) => 'delete_post' === $cap ? ! in_array( $id, $this->denied, true ) : in_array( $cap, $this->caps, true ) );
 		Functions\when( 'current_user_can' )->alias( fn ( $cap ) => in_array( $cap, $this->caps, true ) );
 		Functions\when( 'get_current_user_id' )->justReturn( 7 );
-		Functions\when( 'get_post_type_object' )->justReturn(
-			new \WP_Post_Type(
-				array(
-					'delete_posts'           => 'delete_posts',
-					'delete_others_posts'    => 'delete_others_posts',
-					'delete_published_posts' => 'delete_published_posts',
-					'delete_private_posts'   => 'delete_private_posts',
-				)
-			)
-		);
+		$this->stub_post_types();
 	}
 
 	private function parked( string $type, string $was = 'publish', int $author = 3, int $id = 20 ): \WP_Post {

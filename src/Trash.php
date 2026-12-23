@@ -96,11 +96,13 @@ final class Trash {
 	/**
 	 * Restores an item with its original ID.
 	 *
-	 * @param int  $id      The parked post ID.
-	 * @param bool $replace Move a template or part that took the slug in the meantime to the trash.
+	 * @param int  $id         The parked post ID.
+	 * @param bool $replace    Move a template or part that took the slug in the meantime to the trash.
+	 * @param bool $check_caps False for WP-CLI, which runs with full rights. Otherwise a newer item
+	 *                         the person may not move to the trash blocks the restore, whether or not they ask to replace it.
 	 * @return true|\WP_Error
 	 */
-	public function restore( int $id, bool $replace = false ) {
+	public function restore( int $id, bool $replace = false, bool $check_caps = true ) {
 		$post = get_post( $id );
 
 		if ( ! $post instanceof \WP_Post || Status::STATUS !== $post->post_status ) {
@@ -134,6 +136,10 @@ final class Trash {
 		$conflict = $this->conflict( $post );
 
 		if ( $conflict instanceof \WP_Post ) {
+			if ( $check_caps && ! Items::can_replace( $conflict ) ) {
+				return new \WP_Error( 'axle_trash_conflict_denied', $this->message( 'conflict_denied' ), array( 'status' => 403 ) );
+			}
+
 			if ( ! $replace ) {
 				return new \WP_Error(
 					'axle_trash_conflict',
@@ -409,16 +415,17 @@ final class Trash {
 	 */
 	public function message( string $key ): string {
 		$messages = array(
-			'missing'        => __( 'That item is not in the trash any more.', 'axle-trash' ),
-			'conflict'       => __( 'A newer item with the same name exists. Restore it and move the current one to the trash, or cancel.', 'axle-trash' ),
-			'parent_parked'  => __( 'Restore the font family first. This face belongs to it.', 'axle-trash' ),
-			'delete_blocked' => __( 'Another plugin stopped the delete, so the item is still in the trash.', 'axle-trash' ),
+			'missing'         => __( 'That item is not in the trash any more.', 'axle-trash' ),
+			'conflict'        => __( 'A newer item with the same name exists. Restore it and move the current one to the trash, or cancel.', 'axle-trash' ),
+			'conflict_denied' => __( 'A newer item with the same name exists, and you are not allowed to move it to the trash. Ask someone who can, or rename it first.', 'axle-trash' ),
+			'parent_parked'   => __( 'Restore the font family first. This face belongs to it.', 'axle-trash' ),
+			'delete_blocked'  => __( 'Another plugin stopped the delete, so the item is still in the trash.', 'axle-trash' ),
 		);
 
 		/**
 		 * Filters the messages the trash shows when something cannot be done.
 		 *
-		 * @param array<string, string> $messages Keys: missing, conflict, parent_parked, delete_blocked.
+		 * @param array<string, string> $messages Keys: missing, conflict, conflict_denied, parent_parked, delete_blocked.
 		 */
 		$filtered = (array) apply_filters( 'axle_trash_messages', $messages );
 
