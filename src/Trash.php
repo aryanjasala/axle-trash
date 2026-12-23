@@ -115,6 +115,10 @@ final class Trash {
 			return ( new Menus( $this ) )->restore( $id );
 		}
 
+		if ( Status::WIDGET === $post->post_type ) {
+			return ( new Widgets() )->restore( $id );
+		}
+
 		if ( 'wp_font_face' === $post->post_type && $post->post_parent > 0 && Status::STATUS === get_post_status( $post->post_parent ) ) {
 			return new \WP_Error( 'axle_trash_parent_parked', $this->message( 'parent_parked' ), array( 'status' => 409 ) );
 		}

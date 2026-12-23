@@ -33,6 +33,12 @@ final class Status implements Service {
 	/** A menu snapshot's saved term, theme locations and item IDs, as JSON. */
 	public const META_MENU = '_axle_trash_menu';
 
+	/** The post type of a removed widget's snapshot (at most 20 characters). */
+	public const WIDGET = 'axle_trash_widget';
+
+	/** A widget snapshot's saved settings, widget area and place, as JSON. */
+	public const META_WIDGET = '_axle_trash_widget';
+
 	/** The status the item had before it was parked. */
 	public const META_STATUS = '_axle_trash_status';
 
@@ -89,6 +95,23 @@ final class Status implements Service {
 			self::MENU,
 			array(
 				'label'               => __( 'Deleted menus', 'axle-trash' ),
+				'public'              => false,
+				'publicly_queryable'  => false,
+				'show_ui'             => false,
+				'show_in_rest'        => false,
+				'exclude_from_search' => true,
+				'rewrite'             => false,
+				'query_var'           => false,
+				'supports'            => array( 'title' ),
+				'can_export'          => false,
+				'delete_with_user'    => false,
+			)
+		);
+
+		register_post_type(
+			self::WIDGET,
+			array(
+				'label'               => __( 'Removed widgets', 'axle-trash' ),
 				'public'              => false,
 				'publicly_queryable'  => false,
 				'show_ui'             => false,

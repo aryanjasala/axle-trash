@@ -69,6 +69,8 @@ function axle_trash_uninstall_site(): void {
 	delete_post_meta_by_key( '_axle_trash_at' );
 	delete_post_meta_by_key( '_axle_trash_theme' );
 	delete_post_meta_by_key( '_axle_trash_user' );
+	delete_post_meta_by_key( '_axle_trash_widget' );
+	delete_post_meta_by_key( '_axle_trash_menu' );
 	delete_post_meta_by_key( '_axle_trash_email' );
 	delete_post_meta_by_key( '_axle_trash_files' );
 	delete_post_meta_by_key( '_axle_trash_moved' );

@@ -87,6 +87,7 @@ final class Interceptor implements Service {
 		add_action( 'trashed_post', array( $this, 'link_core_trash' ), 10, 1 );
 		add_filter( 'rest_post_dispatch', array( $this, 'annotate_response' ), 10, 3 );
 		add_action( 'pre_delete_term', array( $this->menus, 'before_term' ), 10, 2 );
+		add_action( 'delete_widget', array( new Widgets(), 'keep' ), 10, 3 );
 	}
 
 	/**
@@ -102,7 +103,7 @@ final class Interceptor implements Service {
 			return $check;
 		}
 
-		if ( Status::STATUS === $post->post_status || in_array( $post->post_type, array( Status::SNAPSHOT, Status::MENU ), true ) ) {
+		if ( Status::STATUS === $post->post_status || in_array( $post->post_type, array( Status::SNAPSHOT, Status::MENU, Status::WIDGET ), true ) ) {
 			return $check;
 		}
 

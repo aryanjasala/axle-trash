@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Runs once per site when the stored data format is older than the code.
  *
+ * Version 4: removed widgets are kept by sites that kept every other kind.
  * Version 3: classic menus are kept by sites that kept every other kind.
  * Version 2: a deleted user's snapshot no longer holds the password hash, the activation key
  * or hashed application passwords. Snapshots saved before that have those fields blanked.
@@ -22,7 +23,7 @@ final class Upgrade implements Service {
 	public const OPTION = 'axle_trash_data_version';
 
 	/** The data format the code writes. */
-	public const CURRENT = 3;
+	public const CURRENT = 4;
 
 	/** Snapshots rewritten per query. */
 	private const BATCH = 50;
@@ -46,25 +47,32 @@ final class Upgrade implements Service {
 			$this->scrub_snapshots();
 		}
 
-		$this->keep_menus();
+		$older = array( 'template', 'template_part', 'pattern', 'navigation', 'font', Kinds::USER );
+
+		if ( (int) get_option( self::OPTION, 0 ) < 3 ) {
+			$this->keep_new( Kinds::MENU, $older );
+		}
+
+		$this->keep_new( Kinds::WIDGET, array_merge( $older, array( Kinds::MENU ) ) );
 
 		update_option( self::OPTION, self::CURRENT, true );
 	}
 
 	/**
-	 * Version 3: classic menus are a new kind. A site that kept every older kind keeps this one too.
+	 * A kind added by a new version: a site that kept every older kind keeps this one too.
+	 *
+	 * @param string   $kind  The new kind.
+	 * @param string[] $older The kinds there were before it.
 	 */
-	private function keep_menus(): void {
+	private function keep_new( string $kind, array $older ): void {
 		$saved = get_option( Settings::OPTION, null );
 
 		if ( ! is_array( $saved ) || ! isset( $saved['kinds'] ) || ! is_array( $saved['kinds'] ) ) {
 			return;
 		}
 
-		$older = array( 'template', 'template_part', 'pattern', 'navigation', 'font', Kinds::USER );
-
-		if ( array() === array_diff( $older, array_map( 'strval', $saved['kinds'] ) ) && ! in_array( Kinds::MENU, $saved['kinds'], true ) ) {
-			$saved['kinds'][] = Kinds::MENU;
+		if ( array() === array_diff( $older, array_map( 'strval', $saved['kinds'] ) ) && ! in_array( $kind, $saved['kinds'], true ) ) {
+			$saved['kinds'][] = $kind;
 			update_option( Settings::OPTION, $saved, false );
 		}
 	}

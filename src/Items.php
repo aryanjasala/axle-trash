@@ -557,6 +557,10 @@ final class Items {
 			$title   = '' !== $summary['name'] ? $summary['name'] : $title;
 			/* translators: %s: a number of menu items. */
 			$details = sprintf( _n( '%s item', '%s items', $summary['items'], 'axle-trash' ), number_format_i18n( $summary['items'] ) );
+		} elseif ( Status::WIDGET === $post->post_type ) {
+			$area = ( new Widgets() )->summary( $post->ID )['area'];
+			/* translators: %s: widget area name. */
+			$details = '' !== $area ? sprintf( __( 'From %s', 'axle-trash' ), $area ) : '';
 		} elseif ( 'attachment' === $post->post_type ) {
 			$file    = (string) get_post_meta( $post->ID, '_wp_attached_file', true );
 			$details = '' !== $file ? basename( $file ) : '';
