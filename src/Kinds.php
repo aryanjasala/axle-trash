@@ -24,6 +24,9 @@ final class Kinds {
 	/** The classic menu snapshot kind. */
 	public const MENU = 'menu';
 
+	/** The removed widget snapshot kind. */
+	public const WIDGET = 'widget';
+
 	/**
 	 * Every kind: label, plural label, the view it belongs to, its post types and
 	 * the capability that stands for "could have deleted it".
@@ -81,6 +84,13 @@ final class Kinds {
 				'types'  => array( Status::MENU ),
 				'cap'    => 'edit_theme_options',
 			),
+			self::WIDGET    => array(
+				'label'  => __( 'Widget', 'axle-trash' ),
+				'plural' => __( 'Widgets', 'axle-trash' ),
+				'view'   => 'widgets',
+				'types'  => array( Status::WIDGET ),
+				'cap'    => 'edit_theme_options',
+			),
 			self::USER      => array(
 				'label'  => __( 'User', 'axle-trash' ),
 				'plural' => __( 'Users', 'axle-trash' ),
@@ -101,6 +111,7 @@ final class Kinds {
 			'site-editor' => __( 'Site Editor', 'axle-trash' ),
 			'fonts'       => __( 'Fonts', 'axle-trash' ),
 			'menus'       => __( 'Menus', 'axle-trash' ),
+			'widgets'     => __( 'Widgets', 'axle-trash' ),
 			'media'       => __( 'Media', 'axle-trash' ),
 			'users'       => __( 'Users', 'axle-trash' ),
 		);
@@ -170,7 +181,7 @@ final class Kinds {
 		 * person could not have deleted are never listed or counted for them.
 		 *
 		 * @param string $cap  Capability.
-		 * @param string $kind Kind key: template, template_part, pattern, navigation, font, menu, media or user.
+		 * @param string $kind Kind key: template, template_part, pattern, navigation, font, menu, widget, media or user.
 		 */
 		$filtered = (string) apply_filters( 'axle_trash_capability', $cap, $kind );
 

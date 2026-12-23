@@ -640,6 +640,7 @@ final class Page implements Service {
 			'axle_trash_menu_data'        => __( 'This snapshot has no saved menu, so it cannot be restored.', 'axle-trash' ),
 			'axle_trash_menu_id_taken'    => __( 'Something else has this menu ID now, so the menu cannot come back with it.', 'axle-trash' ),
 			'axle_trash_menu_name_taken'  => __( 'A menu with this name exists now. Rename or delete it first, then restore this one.', 'axle-trash' ),
+			'axle_trash_widget_data'      => __( 'This snapshot has no saved widget, so it cannot be restored.', 'axle-trash' ),
 			'axle_trash_role_not_allowed' => __( 'This account had a role you are not allowed to give, so you cannot restore it.', 'axle-trash' ),
 			'axle_trash_cannot_add_user'  => __( 'You are not allowed to add users, so you cannot restore this account.', 'axle-trash' ),
 		);
