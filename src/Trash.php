@@ -181,8 +181,9 @@ final class Trash {
 	 * Puts a post back to the status it had, and forgets what the trash knew about it.
 	 *
 	 * @param \WP_Post $post The parked post.
+	 * @param bool     $keep_trashed Send something that was in WordPress's trash back there.
 	 */
-	public function unpark( \WP_Post $post ): void {
+	public function unpark( \WP_Post $post, bool $keep_trashed = false ): void {
 		global $wpdb;
 
 		$status = (string) get_post_meta( $post->ID, Status::META_STATUS, true );
@@ -190,7 +191,10 @@ final class Trash {
 		// Something core had sent to its own trash and then deleted for good comes back out of
 		// the trash: as the status core's trash remembers, never as `trash`, or core's daily
 		// job would delete it again at once.
-		if ( 'trash' === $status ) {
+		// Its trash meta stays, so WordPress's own Restore and Empty Trash still work on it.
+		$retrash = $keep_trashed && 'trash' === $status;
+
+		if ( 'trash' === $status && ! $retrash ) {
 			$status = (string) get_post_meta( $post->ID, '_wp_trash_meta_status', true );
 			delete_post_meta( $post->ID, '_wp_trash_meta_status' );
 			delete_post_meta( $post->ID, '_wp_trash_meta_time' );
