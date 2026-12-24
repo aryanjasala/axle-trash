@@ -4,7 +4,7 @@ Tags: trash, undo, restore, site editor, templates
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,6 +133,13 @@ If the username or email now belongs to someone else, or someone took the user I
 5. The settings card: which kinds are kept and for how many days.
 
 == Changelog ==
+
+= 1.3.1 =
+* Fix: bring back every role when a site user is restored
+* Fix: show which deleted templates are in use in WP-CLI
+* Fix: leave WordPress auto-drafts out of the trash
+* Fix: keep trashed posts in the trash when a user comes back
+* Fix: do not trash single items removed from a classic menu
 
 = 1.3.0 =
 * Fix: check delete_post on every item, and on the item a restore replaces
