@@ -225,6 +225,11 @@ final class Users {
 			// Multisite: the account was only removed from this site. Put it back with its role.
 			$role = isset( $data['roles'][0] ) ? (string) $data['roles'][0] : get_option( 'default_role', 'subscriber' );
 			add_user_to_blog( get_current_blog_id(), $user_id, $role );
+
+			// add_user_to_blog() takes one role, and the person may have had more.
+			foreach ( array_slice( (array) ( $data['roles'] ?? array() ), 1 ) as $extra ) {
+				get_userdata( $user_id )->add_role( (string) $extra );
+			}
 		}
 
 		$trash = new Trash();
