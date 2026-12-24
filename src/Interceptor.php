@@ -103,7 +103,8 @@ final class Interceptor implements Service {
 			return $check;
 		}
 
-		if ( Status::STATUS === $post->post_status || in_array( $post->post_type, array( Status::SNAPSHOT, Status::MENU, Status::WIDGET ), true ) ) {
+		// Core clears week-old auto-drafts every day. Nobody wrote those, so nobody wants them back.
+		if ( in_array( $post->post_status, array( Status::STATUS, 'auto-draft' ), true ) || in_array( $post->post_type, array( Status::SNAPSHOT, Status::MENU, Status::WIDGET ), true ) ) {
 			return $check;
 		}
 

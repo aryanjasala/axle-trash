@@ -74,6 +74,7 @@ final class MenusTest extends TestCase {
 		Functions\when( 'get_nav_menu_locations' )->justReturn( array( 'primary' => 9, 'footer' => 4 ) );
 		Functions\when( 'get_option' )->justReturn( array( 'auto_add' => array( 9 ) ) );
 		Functions\when( 'wp_insert_post' )->justReturn( 500 );
+		Functions\when( 'wp_debug_backtrace_summary' )->justReturn( array( 'wp_delete_nav_menu', 'wp_delete_post' ) );
 	}
 
 	protected function tearDown(): void {
@@ -94,6 +95,17 @@ final class MenusTest extends TestCase {
 		Functions\expect( 'wp_get_object_terms' )->never();
 
 		$this->assertFalse( $this->menus->park_item( $this->item(), true ) );
+	}
+
+	public function test_an_item_removed_by_saving_the_menu_is_not_parked(): void {
+		$this->options['axle_trash_settings'] = array( 'kinds' => array( 'menu' ), 'retention' => 30 );
+		Functions\when( 'wp_get_object_terms' )->justReturn( array( 9 ) );
+		Functions\when( 'get_term' )->justReturn( $this->term() );
+		// Appearance > Menus removes an item with the same call core uses to delete a menu.
+		Functions\when( 'wp_debug_backtrace_summary' )->justReturn( array( 'wp_nav_menu_update_menu_items', 'wp_delete_post' ) );
+		Actions\expectDone( 'axle_trash_menu_parked' )->never();
+
+		$this->assertFalse( $this->menus->park_item( $this->item() ) );
 	}
 
 	public function test_an_item_in_two_menus_is_not_a_menu_delete(): void {
