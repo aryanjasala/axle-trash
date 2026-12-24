@@ -14,9 +14,9 @@ defined( 'ABSPATH' ) || exit;
  * parks its items with their meta, and puts the menu back with the same term ID.
  *
  * `wp_delete_nav_menu()` has no hook before it starts. It deletes each item with `wp_delete_post()`
- * and no `$force_delete`, then deletes the term. Every place that removes one item from a menu
- * passes `$force_delete = true`, so an item deleted without it belongs to a menu delete: the first
- * one makes the snapshot of the whole menu and parks the item. `pre_delete_term` covers a menu with
+ * and no `$force_delete`, then deletes the term. Saving a menu on Appearance > Menus after removing
+ * an item makes the same call, so the first item of a menu delete is told apart by its caller: it
+ * makes the snapshot of the whole menu and parks the item. `pre_delete_term` covers a menu with
  * no items and any path that skips the items.
  */
 final class Menus {
@@ -49,11 +49,17 @@ final class Menus {
 	 *
 	 * @param \WP_Post $post         The menu item.
 	 * @param bool     $force_delete The `$force_delete` argument of the delete. Core's menu delete
-	 *                               leaves it off. Removing one item from a menu sets it.
+	 *                               leaves it off, and so does saving a menu after removing an item.
 	 * @return bool True when the item is parked, so core must stop.
 	 */
 	public function park_item( \WP_Post $post, bool $force_delete = false ): bool {
 		if ( $force_delete || ! Settings::keeps( Kinds::MENU ) || ! in_array( $post->post_status, array( 'publish', 'draft', 'private' ), true ) ) {
+			return false;
+		}
+
+		// Saving a menu without an item makes the same unforced call, and there is no hook that
+		// tells them apart before the items go, so look at who is calling.
+		if ( ! in_array( 'wp_delete_nav_menu', (array) wp_debug_backtrace_summary( null, 0, false ), true ) ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary -- Reads the caller, nothing is printed.
 			return false;
 		}
 
