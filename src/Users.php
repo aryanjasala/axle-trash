@@ -231,7 +231,7 @@ final class Users {
 
 		foreach ( $trash->batch_members( $snapshot_id ) as $member ) {
 			if ( Status::STATUS === $member->post_status ) {
-				$trash->unpark( $member );
+				$trash->unpark( $member, true );
 			} elseif ( 'trash' === $member->post_status ) {
 				$this->untrash( $member );
 				delete_post_meta( $member->ID, Status::META_BATCH );
