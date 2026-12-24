@@ -300,6 +300,8 @@ final class Usage {
 	 */
 	private function pages_using( string $slug ): array {
 		$count = 0;
+		// WP-CLI with no user has full rights, as in visible_count().
+		$cli = defined( 'WP_CLI' ) && WP_CLI && 0 === get_current_user_id();
 
 		for ( $round = 1; $round <= self::ROUNDS; $round++ ) {
 			$ids = get_posts(
@@ -319,7 +321,7 @@ final class Usage {
 			);
 
 			foreach ( $ids as $post_id ) {
-				if ( current_user_can( 'edit_post', (int) $post_id ) ) {
+				if ( $cli || current_user_can( 'edit_post', (int) $post_id ) ) {
 					++$count;
 
 					if ( $count >= self::LIMIT ) {
